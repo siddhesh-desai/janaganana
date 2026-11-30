@@ -1,3 +1,13 @@
+import { cleanSpeech, spokenInteger } from "./survey/spoken-numbers";
+
+/** Recover a standalone digit when the browser ends without a final result. */
+export function shortNumberTranscript(interim: string): string {
+  const text = cleanSpeech(interim);
+  if (!text || /\s/u.test(text)) return "";
+  const value = spokenInteger(text);
+  return value !== undefined && value >= 0 && value <= 9 ? interim.trim() : "";
+}
+
 export interface RecognitionResult {
   isFinal: boolean;
   0: { transcript: string };

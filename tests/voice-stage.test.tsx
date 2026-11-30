@@ -43,6 +43,7 @@ function props(): ComponentProps<typeof VoiceStage> {
     onConfirm: vi.fn(),
     onRetry: vi.fn(),
     onChoice: vi.fn(),
+    onAnswerStatus: vi.fn(),
     onSubmit: vi.fn(),
     onAcceptConflict: vi.fn(),
     onKeepConflict: vi.fn(),
@@ -61,7 +62,7 @@ describe("captured-answer inline editing", () => {
   it("cancels auto-confirm immediately when the user opens an edit near the deadline", () => {
     const p = props();
     render(<VoiceStage {...p} />);
-    act(() => vi.advanceTimersByTime(2999));
+    act(() => vi.advanceTimersByTime(1999));
     fireEvent.click(
       screen.getByRole("button", { name: "Edit captured answer" }),
     );
@@ -111,16 +112,16 @@ describe("captured-answer inline editing", () => {
   it("resumes a fresh confirmation window when editing is cancelled", () => {
     const p = props();
     render(<VoiceStage {...p} />);
-    act(() => vi.advanceTimersByTime(2000));
+    act(() => vi.advanceTimersByTime(1000));
     fireEvent.click(screen.getByRole("button", { name: "Edit Full name" }));
     act(() => vi.advanceTimersByTime(10000));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    act(() => vi.advanceTimersByTime(2999));
+    act(() => vi.advanceTimersByTime(1999));
     expect(p.onConfirm).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(p.onConfirm).toHaveBeenCalledOnce();
   });
-  it("keeps typing available and focuses the next question after a typed submission", () => {
+  it("closes typing for the next question and lets the user reopen an empty input", () => {
     const p = props();
     p.captured = null;
     p.running = false;
@@ -132,6 +133,9 @@ describe("captured-answer inline editing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use answer" }));
     expect(p.onSubmit).toHaveBeenCalledExactlyOnceWith("Ramesh Patil");
     view.rerender(<VoiceStage {...p} question="How old is this person?" />);
+    expect(screen.queryByRole("textbox", { name: "Type an answer" })).toBeNull();
+    expect(document.activeElement?.tagName).not.toBe("INPUT");
+    fireEvent.click(screen.getByRole("button", { name: "Type an answer" }));
     const input = screen.getByRole("textbox", {
       name: "Type an answer",
     }) as HTMLInputElement;

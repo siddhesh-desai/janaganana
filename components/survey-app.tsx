@@ -29,7 +29,9 @@ import {
   Keyboard,
   BookOpen,
 } from "lucide-react";
-import { householdSurvey } from "@/lib/survey/household";
+import { censusSurveys, houselistingSurvey } from "@/lib/survey/census";
+import { SetupWizard } from "./setup-wizard";
+import { notApplicable, parseFieldInput } from "@/lib/survey/input";
 import {
   tr,
   type Locale,
@@ -43,6 +45,7 @@ import {
   prepareRepeatRecords,
   answerFor,
   fieldFor,
+  entryFieldFor,
   applyTurn,
   undo,
   complete,
@@ -61,7 +64,11 @@ import { ruleProvider } from "@/lib/engine/extract";
 import { exportJSON, exportCSV } from "@/lib/engine/export";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/storage";
 import { copy, languageNames } from "@/lib/i18n";
-import { speechConstructor, type Recognition } from "@/lib/voice";
+import {
+  shortNumberTranscript,
+  speechConstructor,
+  type Recognition,
+} from "@/lib/voice";
 import {
   browserSpeaker,
   VoiceInterview,
@@ -70,14 +77,9 @@ import {
 import { demoAnswers } from "@/fixtures/demo";
 import { VoiceStage, type CapturedAnswer } from "./voice-stage";
 import { editCapturedValue } from "@/lib/engine/edit-captured";
-import { VoiceSetup } from "./voice-setup";
+import { Brand } from "./brand";
 import { TraditionalForm } from "./traditional-form";
-import {
-  interviewModes,
-  modeDetails,
-  retryLead,
-  type InterviewMode,
-} from "@/lib/interview-mode";
+import { retryLead, type InterviewMode } from "@/lib/interview-mode";
 import { supportedLocales } from "@/lib/supported-locales";
 import { FeedbackAudio } from "@/lib/feedback-audio";
 import {
@@ -111,10 +113,22 @@ type PendingCapture = CapturedAnswer & {
 };
 
 export function SurveyApp({
-  definition = householdSurvey,
+  definition: initialDefinition,
+  definitions = censusSurveys,
 }: {
   definition?: SurveyDefinition;
+  definitions?: SurveyDefinition[];
 }) {
+  const availableDefinitions = initialDefinition
+    ? [initialDefinition]
+    : definitions;
+  const [selectedSurveyId, setSelectedSurveyId] = useState(
+    (initialDefinition ?? definitions[0] ?? houselistingSurvey).id,
+  );
+  const definition =
+    availableDefinitions.find((survey) => survey.id === selectedSurveyId) ??
+    availableDefinitions[0] ??
+    houselistingSurvey;
   const { path, navigate } = useSurveyNavigation();
   const phase = phaseForPath(path);
   const internalDestination = useRef<string | null>(null);
@@ -125,7 +139,6 @@ export function SurveyApp({
   const [active, setActive] = useState<Target>({ fieldId: "memberCount" });
   const [loaded, setLoaded] = useState(false);
   const [guide, setGuide] = useState(false);
-  const [replay, setReplay] = useState(false);
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
   const [inputSource, setInputSource] = useState<InputSource>("dictation");
@@ -161,6 +174,7 @@ export function SurveyApp({
   const [evidence, setEvidence] = useState<Target | null>(null);
   const [resetAsked, setResetAsked] = useState(false);
   const recognition = useRef<Recognition | null>(null);
+  const microphonePermission = useRef<Promise<void> | null>(null);
   const locked = useRef(false);
   const captureGeneration = useRef(0);
   const c = copy(locale);
@@ -181,7 +195,7 @@ export function SurveyApp({
   function setPhase(next: Phase) {
     const saved = currentSession.current;
     if (next === "interview") {
-      setVoiceView(!replay && saved?.mode !== "form");
+      setVoiceView(saved?.mode !== "form");
       setHandsFree(false);
     }
     go(
@@ -191,9 +205,7 @@ export function SurveyApp({
           ? saved?.completed
             ? "/complete"
             : "/review"
-          : replay
-            ? "/demo"
-            : interviewPath(saved?.mode ?? mode),
+          : interviewPath(saved?.mode ?? mode),
     );
   }
   useEffect(() => {
@@ -232,8 +244,7 @@ export function SurveyApp({
       setMode(saved.mode);
       setLocale(saved.locale);
       setQuestionVoice(saved.mode === "self");
-      setReplay(path === "/demo");
-      setGuide(path === "/demo");
+      setGuide(false);
       setActive(
         nextTarget(saved, { fieldId: saved.definition.fields[0]?.id ?? "" }),
       );
@@ -245,18 +256,12 @@ export function SurveyApp({
         go("/review", true);
         return;
       }
-      if (
-        phase === "interview" &&
-        path !== "/demo" &&
-        path !== interviewPath(saved.mode)
-      ) {
+      if (phase === "interview" && path !== interviewPath(saved.mode)) {
         navigate(interviewPath(saved.mode), true);
         return;
       }
     }
-    setVoiceView(
-      phase === "interview" && path !== "/demo" && saved?.mode !== "form",
-    );
+    setVoiceView(phase === "interview" && saved?.mode !== "form");
     // Path changes restore a page; ordinary answers keep their active turn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, path]);
@@ -265,15 +270,37 @@ export function SurveyApp({
     const title =
       path === "/complete"
         ? "Record submitted"
-        : path === "/demo"
-          ? "Sample replay"
-          : phase === "setup"
-            ? "Set up your interview"
-            : phase === "review"
-              ? "Review your answers"
-              : "Interview";
-    document.title = `${title} · VaaniSetu`;
+        : phase === "setup"
+          ? "Set up your interview"
+          : phase === "review"
+            ? "Review your answers"
+            : "Interview";
+    document.title = `${title} · Janaganana`;
   }, [path, phase]);
+
+  useEffect(() => {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+      return;
+    // Reuse the request during Strict Mode's effect replay. Permission setup
+    // must release every track, even if the page closes before the user replies.
+    microphonePermission.current ??= navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((stream) => {
+        stream.getTracks().forEach((track) => track.stop());
+      });
+    let active = true;
+    void microphonePermission.current.catch((error: unknown) => {
+      if (!active) return;
+      setNotice(
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Microphone access was denied. Allow it in browser settings, or use Form entry to type your answers."
+          : "The microphone couldn’t be accessed. Check your microphone and browser settings, or use Form entry to type your answers.",
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setSupported(!!speechConstructor() && window.isSecureContext);
@@ -377,16 +404,16 @@ export function SurveyApp({
     retryBudget.current.reset();
     setRetryPrefix("");
   };
-  const start = (sample: boolean) => {
+  const start = () => {
     recognition.current?.abort();
     feedback.unlock();
-    const next = createSession(definition, locale, sample ? "form" : mode);
+    const nextDefinition = definition;
+    const next = createSession(nextDefinition, locale, mode);
     setSession(next);
     currentSession.current = next;
-    go(sample ? "/demo" : interviewPath(mode));
-    setReplay(sample);
-    setGuide(sample);
-    setActive({ fieldId: definition.fields[0]?.id ?? "" });
+    go(interviewPath(mode));
+    setGuide(false);
+    setActive({ fieldId: nextDefinition.fields[0]?.id ?? "" });
     setNotice("");
     setText("");
     setConflict(null);
@@ -394,8 +421,8 @@ export function SurveyApp({
     setRetryPrefix("");
     setRetryInputOnly(false);
     setQuestionVoice(mode === "self");
-    setVoiceView(!sample && mode !== "form");
-    setHandsFree(!sample && mode === "self");
+    setVoiceView(mode !== "form");
+    setHandsFree(mode === "self");
   };
   function resumeSession() {
     if (!session) return;
@@ -406,7 +433,6 @@ export function SurveyApp({
     setActive(
       nextTarget(session, { fieldId: session.definition.fields[0]?.id ?? "" }),
     );
-    setReplay(false);
     setNotice("");
     const ready =
       session.completed ||
@@ -534,7 +560,6 @@ export function SurveyApp({
       !handsFree ||
       !session ||
       phase !== "interview" ||
-      replay ||
       editing ||
       resetAsked ||
       conflict ||
@@ -544,7 +569,7 @@ export function SurveyApp({
       voiceInterview.current?.stop();
       return;
     }
-    const field = fieldFor(session, active);
+    const field = entryFieldFor(session, active);
     if (!field) {
       setHandsFree(false);
       return;
@@ -583,7 +608,6 @@ export function SurveyApp({
     session?.revision,
     active,
     locale,
-    replay,
     editing,
     resetAsked,
     conflict,
@@ -611,7 +635,14 @@ export function SurveyApp({
           label: tr(field.label, locale),
           value: displayValue(field, answerFor(after, patch.target)!, locale),
           editable: field.type !== "select" && patch.state === "captured",
-          inputType: field.type === "integer" ? "number" : "text",
+          inputType:
+            patch.value === notApplicable
+              ? "text"
+              : field.type === "integer"
+                ? "number"
+                : field.type === "date"
+                  ? "date"
+                  : "text",
           min: field.min,
           max: field.max,
         };
@@ -625,7 +656,7 @@ export function SurveyApp({
     setText("");
     setInterim("");
     setNotice(
-      "Answer checked. Confirm now, or continue automatically in three seconds.",
+      "Answer checked. Confirm now, or continue automatically in two seconds.",
     );
   }
   function confirmCapture() {
@@ -766,7 +797,7 @@ export function SurveyApp({
       return true;
     }
     recognition.current?.abort();
-    const field = fieldFor(session, active);
+    const field = entryFieldFor(session, active);
     if (field && questionVoice)
       voiceInterview.current?.ask(
         `${prompt} ${spokenQuestion(field, locale)}`,
@@ -797,14 +828,7 @@ export function SurveyApp({
     if (!before || before.completed) return "Reopen the record before editing.";
     const field = fieldFor(before, target);
     if (!field) return "Unknown field.";
-    const value =
-      state !== "captured"
-        ? null
-        : field.type === "integer"
-          ? input.trim()
-            ? Number(input)
-            : NaN
-          : input.trim();
+    const value = state !== "captured" ? null : parseFieldInput(field, input);
     const quote =
       state !== "captured"
         ? state
@@ -820,7 +844,12 @@ export function SurveyApp({
     });
     if (result.errors.length) {
       feedback.play("error");
-      return result.errors.join(" ");
+      const prefix = `${tr(field.label, locale)}: `;
+      return result.errors
+        .map((error) =>
+          error.startsWith(prefix) ? error.slice(prefix.length) : error,
+        )
+        .join(" ");
     }
     const next = prepareRepeatRecords(result.session);
     currentSession.current = next;
@@ -832,7 +861,7 @@ export function SurveyApp({
     if (!session) return;
     pauseVoice();
     recognition.current?.abort();
-    const field = fieldFor(session, active);
+    const field = entryFieldFor(session, active);
     if (field)
       voiceInterview.current?.ask(spokenQuestion(field, locale), locale, false);
   }
@@ -847,7 +876,10 @@ export function SurveyApp({
     }
     setListening(false);
   }
-  function selectChoice(value: string) {
+  function selectChoice(
+    value: string | null,
+    state: "captured" | "unknown" | "refused" = "captured",
+  ) {
     if (
       !session ||
       locked.current ||
@@ -856,13 +888,19 @@ export function SurveyApp({
       conflict
     )
       return;
-    const field = fieldFor(session, active);
+    const field = entryFieldFor(session, active);
     const option = field?.options.find((option) => option.value === value);
-    if (!field || !option) return;
+    if (!field || (state === "captured" ? !option : !field.allowUnknown))
+      return;
     // Tapping a choice interrupts playback/capture before applying exactly one manual answer.
     voiceInterview.current?.stop();
     cancelManualCapture();
-    const label = tr(option.label, locale);
+    const label =
+      state === "captured"
+        ? tr(option!.label, locale)
+        : state === "unknown"
+          ? c.unknown
+          : c.declined;
     const result = applyTurn(session, {
       id: newId(),
       revision: session.revision,
@@ -872,7 +910,7 @@ export function SurveyApp({
         {
           target: active,
           value,
-          state: "captured",
+          state,
           correction: false,
           quote: label,
         },
@@ -885,7 +923,7 @@ export function SurveyApp({
           {
             target: active,
             value,
-            state: "captured",
+            state,
             correction: false,
             quote: label,
           },
@@ -910,7 +948,7 @@ export function SurveyApp({
     setInterim("");
     setInputSource("manual");
     acceptValidated(result.session, active);
-    setNotice(`Selected: ${label}.`);
+    setNotice(voiceView ? "" : `Selected: ${label}.`);
   }
   function toggleMic() {
     if (handsFree || voiceState === "speaking") {
@@ -933,7 +971,9 @@ export function SurveyApp({
     instance.lang = locale;
     instance.interimResults = true;
     instance.continuous = false;
-    let finalText = "";
+    let finalText = "",
+      interimText = "",
+      failed = false;
     instance.onresult = (event) => {
       let preview = "";
       finalText = "";
@@ -942,6 +982,7 @@ export function SurveyApp({
           finalText += (finalText ? " " : "") + event.results[i][0].transcript;
         else preview += event.results[i][0].transcript;
       }
+      interimText = preview;
       setInterim(preview);
       if (finalText) {
         setText(finalText);
@@ -949,6 +990,7 @@ export function SurveyApp({
       }
     };
     instance.onerror = (event) => {
+      failed = true;
       setNotice(
         event.error === "not-allowed"
           ? "Microphone access was denied. Allow it in browser settings, or type/dictate your answer below."
@@ -960,10 +1002,15 @@ export function SurveyApp({
     instance.onend = () => {
       setListening(false);
       setInterim("");
-      if (finalText)
+      if (failed) return;
+      const answer = finalText.trim() || shortNumberTranscript(interimText);
+      if (answer) {
+        setText(answer);
+        setInputSource("browser");
         setNotice(
           "Speech captured. Check the transcript, then use this answer.",
         );
+      }
     };
     try {
       setText("");
@@ -998,17 +1045,13 @@ export function SurveyApp({
     setEditing(target);
     setEditValue(String(answerFor(session, target)?.value ?? ""));
   }
-  function saveEdit(state: "captured" | "unknown" | "refused" = "captured") {
+  function saveEdit(
+    state: "captured" | "unknown" | "refused" = "captured",
+    input = editValue,
+  ) {
     if (!session || !editing) return;
     const field = fieldFor(session, editing)!;
-    const value =
-      state !== "captured"
-        ? null
-        : field.type === "integer"
-          ? editValue.trim() === ""
-            ? NaN
-            : Number(editValue)
-          : editValue.trim();
+    const value = state !== "captured" ? null : parseFieldInput(field, input);
     const label =
       state === "captured"
         ? (field.options.find((o) => o.value === value)?.label[locale] ??
@@ -1047,7 +1090,7 @@ export function SurveyApp({
     const url = URL.createObjectURL(blob),
       anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `vaanisetu-${session.id.slice(0, 8)}.${format}`;
+    anchor.download = `janaganana-${session.id.slice(0, 8)}.${format}`;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -1080,7 +1123,7 @@ export function SurveyApp({
   }
   const stats = session ? progress(session) : { resolved: 0, total: 1 };
   const issues = session ? problems(session) : [];
-  const activeField = session ? fieldFor(session, active) : undefined;
+  const activeField = session ? entryFieldFor(session, active) : undefined;
   const recordName = (groupId: string, recordId: string) => {
     const group = session!.definition.groups.find((g) => g.id === groupId)!;
     const list = session!.data.groups[groupId],
@@ -1092,6 +1135,9 @@ export function SurveyApp({
   };
   function fieldRow(field: FieldDefinition, target: Target, compact = false) {
     const answer = answerFor(session!, target)!;
+    const editTarget = answer.derivedFrom
+      ? { ...target, fieldId: answer.derivedFrom.fieldId }
+      : target;
     return (
       <div
         key={field.id}
@@ -1102,7 +1148,7 @@ export function SurveyApp({
           disabled={listening || busy}
           onClick={() =>
             phase === "interview"
-              ? moveTo(target)
+              ? moveTo(editTarget)
               : setEvidence(sameTarget(evidence, target) ? null : target)
           }
         >
@@ -1112,6 +1158,13 @@ export function SurveyApp({
               ? c.missing
               : displayValue(field, answer, locale)}
           </span>
+          {answer.derivedFrom && (
+            <span className="answer-label">
+              {locale === "hi-IN"
+                ? `जन्म तिथि से गणना (${answer.derivedFrom.asOf} को)`
+                : `Calculated from date of birth as of ${answer.derivedFrom.asOf} (interview start)`}
+            </span>
+          )}
         </button>
         {answer.state !== "missing" && (
           <Check size={15} className="answer-check" aria-label="Captured" />
@@ -1120,7 +1173,7 @@ export function SurveyApp({
           <button
             className="icon-btn small"
             aria-label={`${c.edit}: ${tr(field.label, locale)}`}
-            onClick={() => beginEdit(target)}
+            onClick={() => beginEdit(editTarget)}
             disabled={listening || busy}
           >
             <Pencil size={14} />
@@ -1163,277 +1216,76 @@ export function SurveyApp({
         <a className="skip-link" href="#main">
           Skip to main content
         </a>
-        <header className="header">
-          <a
-            className="brand"
-            href="/setup"
-            aria-label="VaaniSetu home"
-            onClick={(event) => {
-              if (
-                !event.metaKey &&
-                !event.ctrlKey &&
-                !event.shiftKey &&
-                event.button === 0
-              ) {
-                event.preventDefault();
-                setPhase("setup");
-              }
-            }}
-          >
-            <span className="brand-mark">
-              <AudioLines size={24} />
-            </span>
-            <span>
-              vaani<span className="brand-light">setu</span>
-              <span className="brand-period">.</span>
-            </span>
-          </a>
-          <nav className="header-nav" aria-label="Main">
-            <span className="research-label">
-              A bridge between voices & records
-            </span>
-            <span className="prototype">Research prototype</span>
-          </nav>
-          <label className="language-select">
-            <Languages size={17} />
-            <span className="sr-only">{c.language}</span>
-            <select
-              value={locale}
-              disabled={listening || busy || (!!session && phase !== "setup")}
-              onChange={(e) => setLocale(e.target.value as Locale)}
+        {phase !== "setup" && (
+          <header className="header">
+            <a
+              className="brand"
+              href="/setup"
+              aria-label="Janaganana home"
+              onClick={(event) => {
+                if (
+                  !event.metaKey &&
+                  !event.ctrlKey &&
+                  !event.shiftKey &&
+                  event.button === 0
+                ) {
+                  event.preventDefault();
+                  setPhase("setup");
+                }
+              }}
             >
-              {supportedLocales.map((key) => (
-                <option key={key} value={key}>
-                  {languageNames[key]}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={13} />
-          </label>
-        </header>
+              <Brand />
+            </a>
+            <nav className="header-nav" aria-label="Main">
+              <span className="research-label">Household Enumeration</span>
+            </nav>
+            <label className="language-select">
+              <Languages size={17} />
+              <span className="sr-only">{c.language}</span>
+              <select
+                value={locale}
+                disabled={listening || busy || !!session}
+                onChange={(e) => setLocale(e.target.value as Locale)}
+              >
+                {supportedLocales.map((key) => (
+                  <option key={key} value={key}>
+                    {languageNames[key]}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={13} />
+            </label>
+          </header>
+        )}
 
         {phase === "setup" ? (
-          <main id="main" className="setup-main">
-            <div className="setup-intro">
-              <span className="eyebrow">
-                <span className="tiny-wave">
-                  <AudioLines size={15} />
-                </span>{" "}
-                INDIA SPEAKS. EVERY VOICE COUNTS.
-              </span>
-              <h1>
-                Good conversations.
-                <br />
-                <span>Better records.</span>
-              </h1>
-              <p className="hero-description">
-                Less typing. More listening.
-                <br />
-                Turn everyday conversations into clear, reviewable survey
-                records—in the language that feels like home.
-              </p>
-              <div className="benefit-list">
-                <span>
-                  <Languages size={17} /> 2 interview languages
-                </span>
-                <span>
-                  <ShieldCheck size={17} /> Every answer, traceable
-                </span>
-              </div>
-              <div
-                className="conversation-art"
-                aria-label="Illustration of speech becoming a structured record"
-              >
-                <div className="art-quote">
-                  <span className="art-avatar">
-                    <Volume2 size={20} />
-                  </span>
-                  <div>
-                    <span className="art-caption">
-                      A CONVERSATION IN MARATHI
-                    </span>
-                    <p>
-                      “माझं नाव रमेश पाटील,
-                      <br />
-                      वय बेचाळीस वर्षे…”
-                    </p>
-                  </div>
-                  <span className="quote-decoration">”</span>
-                </div>
-                <div className="bridge-line">
-                  <span />
-                  <AudioLines size={22} />
-                  <span />
-                </div>
-                <div className="art-record">
-                  <div className="art-record-icon">
-                    <FileCheck2 size={24} />
-                  </div>
-                  <div>
-                    <strong>Ramesh Patil</strong>
-                    <span>Age 42 · Ready to review</span>
-                  </div>
-                  <span className="art-check">
-                    <Check size={18} />
-                  </span>
-                </div>
-                <span className="art-note">
-                  Illustration · fictional example
-                </span>
-              </div>
-              <p className="design-credit">
-                Thoughtfully built for fieldwork. Inspired by{" "}
-                <a
-                  href="https://www.ux4g.gov.in/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  UX4G
-                </a>
-                .
-              </p>
-            </div>
-            <section className="setup-card" aria-labelledby="setup-title">
-              <div className="setup-card-top">
-                <span className="step-label">LET’S GET STARTED</span>
-                <span className="pill soft">
-                  <Sparkles size={13} /> Voice first
-                </span>
-              </div>
-              <h2 id="setup-title">{c.welcome}</h2>
-              <p>{c.setupHint}</p>
-              <div className="survey-choice">
-                <span className="choice-icon">
-                  <Users size={22} />
-                </span>
-                <div>
-                  <strong>{tr(definition.title, locale)}</strong>
-                  <span>Census-inspired · Demo subset</span>
-                </div>
-                <CheckCircle2 size={20} />
-              </div>
-              <fieldset className="mode-options">
-                <legend>How would you like to complete this survey?</legend>
-                {interviewModes.map((value) => (
-                  <label
-                    className={mode === value ? "selected" : ""}
-                    key={value}
-                  >
-                    <input
-                      type="radio"
-                      name="interview-mode"
-                      value={value}
-                      checked={mode === value}
-                      onChange={() => setMode(value)}
-                    />
-                    <span className="mode-choice-icon">
-                      {value === "self" ? (
-                        <Volume2 size={19} />
-                      ) : value === "assisted" ? (
-                        <Mic size={19} />
-                      ) : (
-                        <FileCheck2 size={19} />
-                      )}
-                    </span>
-                    <span>
-                      <strong>{tr(modeDetails[value].title, locale)}</strong>
-                      <small>
-                        {tr(modeDetails[value].description, locale)}
-                      </small>
-                    </span>
-                    <CheckCircle2 size={18} />
-                  </label>
-                ))}
-              </fieldset>
-              <fieldset className="language-options">
-                <legend>{c.language}</legend>
-                {supportedLocales.map((lang) => (
-                  <label key={lang} className={locale === lang ? "chosen" : ""}>
-                    <input
-                      type="radio"
-                      name="locale"
-                      value={lang}
-                      checked={locale === lang}
-                      onChange={() => setLocale(lang)}
-                    />
-                    <strong>{languageNames[lang]}</strong>
-                    <span>{lang === "hi-IN" ? "Hindi" : "English"}</span>
-                  </label>
-                ))}
-              </fieldset>
-              {mode === "self" && (
-                <VoiceSetup locale={locale} onReady={setTtsSupported} />
-              )}
-              {mode !== "form" &&
-                (!supported || (mode === "self" && !ttsSupported)) && (
-                  <p className="mode-availability">
-                    {mode === "self"
-                      ? "Self voice needs speech recognition and question playback in this browser."
-                      : "Voice capture is not available in this browser."}{" "}
-                    You can always use Form entry.
-                  </p>
-                )}
-              <div className="availability">
-                <ShieldCheck size={17} />
-                <span>{c.noKey}</span>
-              </div>
-              {notice && (
-                <div className="inline-alert" role="status">
-                  {notice}
-                </div>
-              )}
-              {storageError && (
-                <div className="inline-alert" role="alert">
-                  {storageError}
-                </div>
-              )}
-              <button
-                className="btn primary full large"
-                onClick={() => start(false)}
-                disabled={
-                  mode !== "form" &&
-                  (!supported || (mode === "self" && !ttsSupported))
-                }
-              >
-                {mode === "form" ? <FileCheck2 size={19} /> : <Mic size={19} />}
-                {mode === "form" ? "Start form" : c.start}
-              </button>
-              {loaded && session && (
-                <button
-                  className="btn secondary full resume"
-                  onClick={resumeSession}
-                >
-                  {c.resume} · {progress(session).resolved} answers saved
-                </button>
-              )}
-              <button className="btn text-btn full" onClick={() => start(true)}>
-                <Play size={15} />
-                {c.sample}
-                <span className="secondary-text">No microphone needed</span>
-              </button>
-              <p className="privacy-note">
-                <ShieldCheck size={13} />
-                {c.privacy}
-              </p>
-            </section>
-            <div className="setup-bottom">
-              <span>
-                <Check size={15} /> Speak naturally
-              </span>
-              <span>
-                <Check size={15} /> Review every detail
-              </span>
-              <span>
-                <Check size={15} /> Leave with a usable record
-              </span>
-            </div>
-          </main>
+          <SetupWizard
+            locale={locale}
+            onLocale={setLocale}
+            definitions={availableDefinitions}
+            definition={definition}
+            onSurvey={setSelectedSurveyId}
+            mode={mode}
+            onMode={setMode}
+            supported={supported}
+            ttsSupported={ttsSupported}
+            onVoiceReady={setTtsSupported}
+            onStart={start}
+            onResume={resumeSession}
+            resumeLabel={
+              session
+                ? `${c.resume} · ${progress(session).resolved} ${locale === "hi-IN" ? "जवाब सुरक्षित" : "answers saved"}`
+                : undefined
+            }
+            notice={notice}
+            storageError={storageError}
+          />
         ) : (
           session && (
             <main id="main" className="workspace">
               <div className="workspace-top">
                 <div className="breadcrumb">
-                  <span>Workspace</span>
+                  <span>Enumeration</span>
                   <ChevronRight size={13} />
                   <strong>{tr(session.definition.title, locale)}</strong>
                   <span className="session-id">
@@ -1449,72 +1301,24 @@ export function SurveyApp({
                   {c.clear}
                 </button>
               </div>
-              <div className="journey">
-                <nav className="journey-steps" aria-label="Interview steps">
-                  <button
-                    type="button"
-                    className="done"
-                    onClick={() => setPhase("setup")}
-                  >
-                    <span>
-                      <Check size={12} />
-                    </span>
-                    Set up
-                  </button>
-                  <i />
-                  <button
-                    type="button"
-                    className={phase === "interview" ? "current" : "done"}
-                    aria-current={phase === "interview" ? "step" : undefined}
-                    disabled={session.completed}
-                    onClick={() => setPhase("interview")}
-                  >
-                    <span>
-                      {phase === "review" ? (
-                        <Check size={12} />
-                      ) : (
-                        <AudioLines size={13} />
-                      )}
-                    </span>
-                    {c.interview}
-                  </button>
-                  <i />
-                  <button
-                    type="button"
-                    className={phase === "review" ? "current" : ""}
-                    aria-current={phase === "review" ? "step" : undefined}
-                    onClick={() => setPhase("review")}
-                  >
-                    <span>
-                      <FileCheck2 size={13} />
-                    </span>
-                    {c.review}
-                  </button>
-                </nav>
-                <span className="save-state">
-                  <ShieldCheck size={13} />
-                  {storageError ? "Draft not saved" : c.saved}
-                </span>
-              </div>
+              {!(phase === "interview" && mode === "form") && (
+                <div className="journey">
+                  <span className="save-state">
+                    <ShieldCheck size={13} />
+                    {storageError ? "Draft not saved" : c.saved}
+                  </span>
+                </div>
+              )}
               {storageError && (
                 <div className="inline-alert" role="alert">
                   {storageError}
                 </div>
               )}
-              {replay && (
-                <div className="replay-banner">
-                  <Play size={17} />
-                  <span>
-                    <strong>Sample replay</strong> · Synthetic transcript
-                    examples. This is not live speech.
-                  </span>
-                </div>
-              )}
-
               {phase === "interview" ? (
-                mode === "form" && !replay ? (
+                mode === "form" ? (
                   <TraditionalForm
                     session={session}
+                    draftSaved={!storageError}
                     onCommit={saveFormAnswer}
                     onAdd={newMember}
                     onRemove={(groupId, id) => {
@@ -1535,18 +1339,16 @@ export function SurveyApp({
                   <>
                     <div className="workspace-heading">
                       <div>
-                        <span className="eyebrow">
-                          ONE HOUSEHOLD. EVERY VOICE.
-                        </span>
-                        <h1>Make room for the conversation.</h1>
+                        <span className="eyebrow">HOUSEHOLD ENUMERATION</span>
+                        <h1>Record household details.</h1>
                         <p>
-                          Ask a question. Capture the answer. We’ll keep the
-                          details together.
+                          Complete the questions, then review the household
+                          record.
                         </p>
                       </div>
                       <span className="pill lavender">
                         <AudioLines size={14} />
-                        {replay ? c.sample : c.live}
+                        {c.live}
                       </span>
                     </div>
                     <div className="workspace-grid">
@@ -1627,88 +1429,86 @@ export function SurveyApp({
                               </div>
                             </fieldset>
                           )}
-                          {!replay && (
-                            <div className="hands-free-controls">
-                              <div className="button-row">
-                                <button
-                                  className={`btn ${handsFree ? "secondary" : "primary"}`}
-                                  disabled={
-                                    !supported ||
-                                    (questionVoice && !ttsSupported) ||
-                                    busy ||
-                                    (!!conflict && !handsFree) ||
-                                    (listening && !handsFree) ||
-                                    (!issues.length && !handsFree)
-                                  }
-                                  aria-pressed={handsFree}
-                                  onClick={toggleHandsFree}
-                                >
-                                  {handsFree ? (
-                                    <Square size={15} />
-                                  ) : (
-                                    <Volume2 size={17} />
-                                  )}
-                                  {handsFree
-                                    ? "Pause hands-free"
-                                    : "Start hands-free"}
-                                </button>
-                                <button
-                                  className="btn text-btn"
-                                  onClick={
-                                    voiceState === "speaking"
-                                      ? pauseVoice
-                                      : readQuestion
-                                  }
+                          <div className="hands-free-controls">
+                            <div className="button-row">
+                              <button
+                                className={`btn ${handsFree ? "secondary" : "primary"}`}
+                                disabled={
+                                  !supported ||
+                                  (questionVoice && !ttsSupported) ||
+                                  busy ||
+                                  (!!conflict && !handsFree) ||
+                                  (listening && !handsFree) ||
+                                  (!issues.length && !handsFree)
+                                }
+                                aria-pressed={handsFree}
+                                onClick={toggleHandsFree}
+                              >
+                                {handsFree ? (
+                                  <Square size={15} />
+                                ) : (
+                                  <Volume2 size={17} />
+                                )}
+                                {handsFree
+                                  ? "Pause hands-free"
+                                  : "Start hands-free"}
+                              </button>
+                              <button
+                                className="btn text-btn"
+                                onClick={
+                                  voiceState === "speaking"
+                                    ? pauseVoice
+                                    : readQuestion
+                                }
+                                disabled={
+                                  !ttsSupported ||
+                                  listening ||
+                                  busy ||
+                                  handsFree
+                                }
+                              >
+                                <Volume2 size={15} />
+                                {voiceState === "speaking"
+                                  ? "Stop playback"
+                                  : "Read question"}
+                              </button>
+                              <label className="question-voice-setting">
+                                <input
+                                  type="checkbox"
+                                  checked={questionVoice}
                                   disabled={
                                     !ttsSupported ||
                                     listening ||
                                     busy ||
                                     handsFree
                                   }
-                                >
-                                  <Volume2 size={15} />
-                                  {voiceState === "speaking"
-                                    ? "Stop playback"
-                                    : "Read question"}
-                                </button>
-                                <label className="question-voice-setting">
-                                  <input
-                                    type="checkbox"
-                                    checked={questionVoice}
-                                    disabled={
-                                      !ttsSupported ||
-                                      listening ||
-                                      busy ||
-                                      handsFree
-                                    }
-                                    onChange={(event) =>
-                                      setQuestionVoice(event.target.checked)
-                                    }
-                                  />
-                                  <span>Read questions aloud</span>
-                                </label>
-                              </div>
-                              <p role="status" aria-live="polite">
-                                {voiceState === "speaking"
-                                  ? "Reading the question… Your microphone is off."
-                                  : handsFree && listening
-                                    ? "Your turn. Answer naturally; a pause ends the turn automatically."
-                                    : handsFree && busy
-                                      ? "Saving your answer…"
-                                      : handsFree
-                                        ? "Preparing the next question…"
-                                        : questionVoice
-                                          ? "Reads each question, listens after playback, and saves your answer automatically."
-                                          : "Question voice is off. Read and answer directly, or have an interviewer ask the on-screen question."}
-                              </p>
-                              {!ttsSupported && (
-                                <p>
-                                  Question playback is unavailable in this
-                                  browser. Manual input still works.
-                                </p>
-                              )}
+                                  onChange={(event) =>
+                                    setQuestionVoice(event.target.checked)
+                                  }
+                                />
+                                <span>Read questions aloud</span>
+                              </label>
                             </div>
-                          )}
+                            <p role="status" aria-live="polite">
+                              {voiceState === "speaking"
+                                ? "Reading the question… Your microphone is off."
+                                : handsFree && listening
+                                  ? "Your turn. Answer naturally; a pause ends the turn automatically."
+                                  : handsFree && busy
+                                    ? "Saving your answer…"
+                                    : handsFree
+                                      ? "Preparing the next question…"
+                                      : questionVoice
+                                        ? "Reads each question, listens after playback, and saves your answer automatically."
+                                        : "Question voice is off. Read and answer directly, or have an interviewer ask the on-screen question."}
+                            </p>
+                            {!ttsSupported && (
+                              <p>
+                                Question playback is unavailable in this
+                                browser. Manual input still works.
+                              </p>
+                            )}
+                          </div>
                           <p className="voice-command-help">
                             {locale === "mr-IN"
                               ? "“पुन्हा विचारा”, “पर्याय सांगा” किंवा “थांबा” असे सांगू शकता."
@@ -1750,7 +1550,7 @@ export function SurveyApp({
                             <button
                               className={`mic-button ${listening ? "recording" : ""}`}
                               onClick={toggleMic}
-                              disabled={busy || replay || !supported}
+                              disabled={busy || !supported}
                               aria-label={
                                 handsFree
                                   ? "Pause hands-free microphone"
@@ -1778,13 +1578,11 @@ export function SurveyApp({
                                   : c.ready}
                             </strong>
                             <span>
-                              {replay
-                                ? "Use a labelled sample answer below"
-                                : handsFree
-                                  ? "Listening starts after the question. Tap to pause."
-                                  : supported
-                                    ? "Tap to speak. Tap again to finish."
-                                    : "Use the answer box · speech unavailable in this browser"}
+                              {handsFree
+                                ? "Listening starts after the question. Tap to pause."
+                                : supported
+                                  ? "Tap to speak. Tap again to finish."
+                                  : "Use the answer box · speech unavailable in this browser"}
                             </span>
                           </div>
                           <div className="input-divider">
@@ -1821,16 +1619,13 @@ export function SurveyApp({
                                 e.key === "Enter"
                               ) {
                                 e.preventDefault();
-                                void processAnswer(
-                                  text,
-                                  replay ? "replay" : inputSource,
-                                );
+                                void processAnswer(text, inputSource);
                               }
                             }}
                           />
                           <div className="answer-source">
                             Input source:{" "}
-                            {replay || inputSource === "replay"
+                            {inputSource === "replay"
                               ? "Sample replay"
                               : inputSource === "browser"
                                 ? "Browser microphone"
@@ -1852,10 +1647,7 @@ export function SurveyApp({
                                 voiceState === "speaking"
                               }
                               onClick={() =>
-                                void processAnswer(
-                                  text,
-                                  replay ? "replay" : inputSource,
-                                )
+                                void processAnswer(text, inputSource)
                               }
                             >
                               {busy ? "Processing…" : c.process}
@@ -1962,20 +1754,6 @@ export function SurveyApp({
                             ))}
                           </div>
                         )}
-                        <div className="provider-strip">
-                          <span>
-                            <Mic size={13} />
-                            {replay
-                              ? c.sample
-                              : supported
-                                ? c.microphone
-                                : c.text}
-                          </span>
-                          <span>
-                            <ShieldCheck size={13} />
-                            {c.local}
-                          </span>
-                        </div>
                       </section>
                       <aside
                         className="record-panel"
@@ -2152,20 +1930,10 @@ export function SurveyApp({
                       )}
                     </span>
                     <span className="eyebrow">
-                      {session.completed
-                        ? "CONFIRMED & READY"
-                        : "THE FINAL LOOK"}
+                      {session.completed ? c.confirmedStage : c.reviewStage}
                     </span>
-                    <h1>
-                      {session.completed
-                        ? c.complete
-                        : "A little review. A lot of confidence."}
-                    </h1>
-                    <p>
-                      {session.completed
-                        ? "Your fictional interview is ready to take with you."
-                        : c.reviewHint}
-                    </p>
+                    <h1>{session.completed ? c.complete : c.reviewTitle}</h1>
+                    <p>{session.completed ? c.completionHint : c.reviewHint}</p>
                   </div>
                   <div className="review-metrics">
                     <div>
@@ -2181,7 +1949,7 @@ export function SurveyApp({
                           0,
                         )}
                       </strong>
-                      <span>Member records</span>
+                      <span>{c.memberRecords}</span>
                     </div>
                     <div>
                       <strong>{issues.length}</strong>
@@ -2191,7 +1959,7 @@ export function SurveyApp({
                   {!!issues.length && (
                     <div className="review-issues">
                       <h2>
-                        <AlertCircle size={18} /> A few details still need you
+                        <AlertCircle size={18} /> {c.reviewIssues}
                       </h2>
                       {issues.map((issue, i) => (
                         <button
@@ -2210,7 +1978,7 @@ export function SurveyApp({
                     </div>
                   )}
                   <div className="review-record">
-                    <h2>Household details</h2>
+                    <h2>{c.householdDetails}</h2>
                     {session.definition.fields.map((f) =>
                       fieldRow(f, { fieldId: f.id }),
                     )}
@@ -2234,52 +2002,6 @@ export function SurveyApp({
                       )),
                     )}
                   </div>
-                  <details className="history">
-                    <summary>
-                      <Undo2 size={16} />
-                      Change history <span>{session.history.length} steps</span>
-                    </summary>
-                    {session.history.map((entry, index) => {
-                      const after =
-                        session.history[index + 1]?.before ?? session.data;
-                      return (
-                        <div className="history-entry" key={index}>
-                          <strong>{entry.description}</strong>
-                          {targets({ ...session, data: after }).map(
-                            (target) => {
-                              const previous = answerFor(
-                                  { ...session, data: entry.before },
-                                  target,
-                                ),
-                                next = answerFor(
-                                  { ...session, data: after },
-                                  target,
-                                );
-                              return previous &&
-                                next &&
-                                previous.state !== "missing" &&
-                                (previous.value !== next.value ||
-                                  previous.state !== next.state) ? (
-                                <p key={JSON.stringify(target)}>
-                                  {target.groupId && target.recordId
-                                    ? `${recordName(target.groupId, target.recordId)} · `
-                                    : ""}
-                                  {target.fieldId}:{" "}
-                                  <del>
-                                    {String(previous.value ?? previous.state)}
-                                  </del>{" "}
-                                  →{" "}
-                                  <strong>
-                                    {String(next.value ?? next.state)}
-                                  </strong>
-                                </p>
-                              ) : null;
-                            },
-                          )}
-                        </div>
-                      );
-                    })}
-                  </details>
                   {notice && (
                     <div className="inline-alert" role="status">
                       {notice}
@@ -2291,10 +2013,7 @@ export function SurveyApp({
                         <CheckCircle2 size={22} />
                         <div>
                           <h2>{c.completed}</h2>
-                          <p>
-                            JSON includes the survey definition, evidence, and
-                            change history. CSV contains one row per answer.
-                          </p>
+                          <p>{c.exportHint}</p>
                         </div>
                       </div>
                       <div className="button-row">
@@ -2370,7 +2089,7 @@ export function SurveyApp({
                           }}
                         >
                           <CheckCheck size={18} />
-                          Submit record
+                          {c.finish}
                         </button>
                       </div>
                     </div>
@@ -2398,13 +2117,6 @@ export function SurveyApp({
                   </button>
                 </div>
               )}
-              <footer className="workspace-footer">
-                <span>
-                  <ShieldCheck size={14} />
-                  {c.warning}
-                </span>
-                <span>Voice to clarity. One answer at a time.</span>
-              </footer>
             </main>
           )
         )}
@@ -2439,6 +2151,7 @@ export function SurveyApp({
           onEditCapture={editPendingCapture}
           onRetry={retryCapture}
           onChoice={selectChoice}
+          onAnswerStatus={(state) => selectChoice(null, state)}
           onSubmit={(raw) => {
             void processAnswer(raw, "dictation", true);
           }}
@@ -2485,7 +2198,6 @@ export function SurveyApp({
                 <X size={20} />
               </button>
             </div>
-            <p>Changes are saved with their source and previous value.</p>
             <label className="edit-label">
               {tr(fieldFor(session, editing)!.question, locale)}
               {fieldFor(session, editing)!.type === "select" ? (
@@ -2495,7 +2207,7 @@ export function SurveyApp({
                   onChange={(e) => setEditValue(e.target.value)}
                 >
                   <option value="">Choose an answer</option>
-                  {fieldFor(session, editing)!.options.map((o) => (
+                  {entryFieldFor(session, editing)!.options.map((o) => (
                     <option key={o.value} value={o.value}>
                       {tr(o.label, locale)}
                     </option>
@@ -2507,9 +2219,11 @@ export function SurveyApp({
                   type={
                     fieldFor(session, editing)!.type === "integer"
                       ? "number"
-                      : "text"
+                      : fieldFor(session, editing)!.type === "date"
+                        ? "date"
+                        : "text"
                   }
-                  value={editValue}
+                  value={editValue === notApplicable ? "" : editValue}
                   min={fieldFor(session, editing)!.min}
                   max={fieldFor(session, editing)!.max}
                   maxLength={200}
@@ -2536,6 +2250,14 @@ export function SurveyApp({
                 {c.save}
               </button>
             </div>
+            {entryFieldFor(session, editing)!.allowNotApplicable && (
+              <button
+                className="btn text-btn"
+                onClick={() => saveEdit("captured", notApplicable)}
+              >
+                Not applicable
+              </button>
+            )}
             {fieldFor(session, editing)!.allowUnknown && (
               <div className="button-row unknown-actions">
                 <button

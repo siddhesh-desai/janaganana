@@ -5,11 +5,10 @@ export default async function SurveyLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const definition = await surveyRepository.get("household", 1);
-  if (!definition) throw new Error("Survey definition is unavailable.");
+  const definitions = await surveyRepository.list();
   return (
     <>
-      <SurveyApp definition={definition} />
+      <SurveyApp definitions={definitions} />
       {children}
     </>
   );

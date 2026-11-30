@@ -1,13 +1,26 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCheck, FileCheck2, Plus, Trash2, Users } from "lucide-react";
+import {
+  AudioLines,
+  CheckCheck,
+  ClipboardCheck,
+  MousePointer2,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { tr, type FieldDefinition } from "@/lib/survey/schema";
+import { SurveyQuestions } from "./survey-questions";
+import { isQuestionVisible } from "@/lib/survey/census-rules";
+import { notApplicable } from "@/lib/survey/input";
 import {
   type Answer,
   type Session,
   type Target,
   progress,
   problems,
+  entryFieldFor,
+  answerError,
 } from "@/lib/engine/session";
 
 export type ManualCommit = (
@@ -17,6 +30,7 @@ export type ManualCommit = (
 ) => string | null;
 type Props = {
   session: Session;
+  draftSaved?: boolean;
   onCommit: ManualCommit;
   onAdd: (groupId: string) => void;
   onRemove: (groupId: string, id: string) => void;
@@ -58,9 +72,23 @@ function FormField({
     onValidity(key, issue);
     if (!issue) dirty.current = false;
   }
-  const label = tr(field.label, session.locale);
+  const label = `${field.officialNumber ? `${field.officialNumber}. ` : ""}${tr(field.label, session.locale)}`;
+  const entryField = entryFieldFor(session, target) ?? field;
+  const validationError =
+    error ||
+    (answer.state !== "missing" && !dirty.current
+      ? answerError(session, target, answer.value, answer.state)
+      : null);
+  const describedBy =
+    [
+      field.type === "integer" ? `${id}-hint` : null,
+      field.type === "text" ? `${id}-dictation` : null,
+      validationError ? `${id}-error` : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
   return (
-    <div className={`traditional-field ${error ? "has-error" : ""}`}>
+    <div className={`traditional-field ${validationError ? "has-error" : ""}`}>
       <label htmlFor={id}>
         {label}
         {field.required && <span aria-hidden="true"> *</span>}
@@ -69,15 +97,20 @@ function FormField({
         <select
           id={id}
           value={draft}
-          aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-invalid={!!validationError}
+          aria-describedby={describedBy}
           onChange={(event) => {
             setDraft(event.target.value);
             commit(event.target.value);
           }}
         >
           <option value="">Choose an answer</option>
-          {field.options.map((option) => (
+          {draft === notApplicable && !entryField.allowNotApplicable && (
+            <option value={notApplicable} disabled>
+              Not applicable — review required
+            </option>
+          )}
+          {entryField.options.map((option) => (
             <option key={option.value} value={option.value}>
               {tr(option.label, session.locale)}
             </option>
@@ -86,15 +119,33 @@ function FormField({
       ) : (
         <input
           id={id}
-          type={field.type === "integer" ? "number" : "text"}
-          value={draft}
+          type={
+            field.type === "integer"
+              ? "number"
+              : field.type === "date"
+                ? "date"
+                : "text"
+          }
+          value={draft === notApplicable ? "" : draft}
+          readOnly={!!answer.derivedFrom}
           min={field.min}
           max={field.max}
           step={field.type === "integer" ? 1 : undefined}
           maxLength={200}
+          placeholder={
+            field.placeholder ??
+            (field.type === "integer" ? "Enter a whole number" : undefined)
+          }
+          inputMode={
+            field.format
+              ? "numeric"
+              : field.type === "integer"
+                ? "numeric"
+                : undefined
+          }
           autoComplete="off"
-          aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-invalid={!!validationError}
+          aria-describedby={describedBy}
           onChange={(event) => {
             setDraft(event.target.value);
             dirty.current = true;
@@ -106,47 +157,95 @@ function FormField({
           }}
         />
       )}
-      {answer.state === "unknown" || answer.state === "refused" ? (
-        <span className="form-answer-state">
-          {answer.state === "unknown" ? "Marked unknown" : "Answer declined"}
+      {field.type === "text" && (
+        <span className="form-dictation-hint" id={`${id}-dictation`}>
+          <AudioLines size={14} aria-hidden="true" />
+          {session.locale === "hi-IN"
+            ? "यहाँ Wispr Flow से बोलें या टाइप करें। अगले खाने के लिए Tab दबाएँ।"
+            : "Dictate here with Wispr Flow, or type. Press Tab for the next field."}
         </span>
-      ) : null}
-      {error && (
+      )}
+      {field.type === "integer" && (
+        <span className="form-field-hint" id={`${id}-hint`}>
+          {answer.derivedFrom
+            ? session.locale === "hi-IN"
+              ? `जन्म तिथि से गणना (${answer.derivedFrom.asOf} को)। बदलने के लिए जन्म तिथि सुधारें।`
+              : `Calculated from date of birth as of ${answer.derivedFrom.asOf} (interview start). Edit date of birth to change it.`
+            : field.min === 0
+              ? "Whole numbers only. Enter 0 if none."
+              : `Whole numbers only, starting at ${field.min ?? 0}.`}
+        </span>
+      )}
+      {validationError && (
         <p id={`${id}-error`} role="alert">
-          {error}
+          {validationError}
         </p>
       )}
-      {field.allowUnknown && (
-        <div className="form-unknown-actions">
-          <button type="button" onClick={() => commit("", "unknown")}>
-            Unknown
-          </button>
-          <button type="button" onClick={() => commit("", "refused")}>
-            Declined
-          </button>
-        </div>
-      )}
+      {!answer.derivedFrom &&
+        (field.allowUnknown ||
+          (entryField.allowNotApplicable && field.type !== "select")) && (
+          <div
+            className="form-answer-actions"
+            role="group"
+            aria-label={`Answer status for ${label}`}
+          >
+            {field.allowUnknown && (
+              <>
+                <button
+                  type="button"
+                  aria-pressed={answer.state === "unknown"}
+                  onClick={() => commit("", "unknown")}
+                >
+                  Unknown
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={answer.state === "refused"}
+                  onClick={() => commit("", "refused")}
+                >
+                  Declined
+                </button>
+              </>
+            )}
+            {entryField.allowNotApplicable && field.type !== "select" && (
+              <button
+                type="button"
+                aria-pressed={
+                  answer.state === "captured" && answer.value === notApplicable
+                }
+                onClick={() => commit(notApplicable)}
+              >
+                Not applicable
+              </button>
+            )}
+          </div>
+        )}
     </div>
   );
 }
 export function TraditionalForm({
   session,
+  draftSaved = true,
   onCommit,
   onAdd,
   onRemove,
   onReview,
 }: Props) {
+  const say = (english: string, hindi: string) =>
+    session.locale === "hi-IN" ? hindi : english;
   const [notice, setNotice] = useState("");
   const errors = useRef<Record<string, string>>({});
+  const [hasErrors, setHasErrors] = useState(false);
   const markValidity = useCallback((key: string, error: string | null) => {
     if (error) errors.current[key] = error;
     else delete errors.current[key];
+    setHasErrors(Object.keys(errors.current).length > 0);
   }, []);
   const stats = progress(session),
     issues = problems(session);
   function review() {
     (document.activeElement as HTMLElement | null)?.blur();
-    if (Object.keys(errors.current).length) {
+    if (stats.resolved < stats.total || Object.keys(errors.current).length) {
       setNotice(
         "Please correct or save the highlighted answers before reviewing.",
       );
@@ -159,45 +258,103 @@ export function TraditionalForm({
     field: FieldDefinition,
     target: Target,
     answer: Answer,
-  ) => (
-    <FormField
-      key={JSON.stringify(target)}
-      field={field}
-      target={target}
-      answer={answer}
-      session={session}
-      onCommit={onCommit}
-      onValidity={markValidity}
-    />
-  );
+  ) =>
+    isQuestionVisible(session, target) && (
+      <FormField
+        key={JSON.stringify(target)}
+        field={field}
+        target={target}
+        answer={answer}
+        session={session}
+        onCommit={onCommit}
+        onValidity={markValidity}
+      />
+    );
   return (
     <section className="traditional-form" aria-label="Survey form">
       <div className="form-page-heading">
         <span className="eyebrow">FORM ENTRY</span>
         <h1>{tr(session.definition.title, session.locale)}</h1>
         <p>
-          Enter the details below. Answers save as you leave each field. No
-          microphone or question audio is used.
+          {say(
+            "Dictate with Wispr Flow or type. Changes save when you leave a field.",
+            "Wispr Flow से बोलें या टाइप करें। खाना छोड़ने पर बदलाव सुरक्षित होते हैं।",
+          )}
         </p>
       </div>
-      <div className="form-completion">
-        <FileCheck2 size={21} />
-        <div>
-          <strong>
-            {stats.resolved} / {stats.total} fields resolved
-          </strong>
-          <span>
-            {issues.length
-              ? `${issues.length} checks still need attention`
-              : "Ready to review and submit"}
-          </span>
+      <section
+        className="wispr-form-guide"
+        aria-label={say(
+          "Using Wispr Flow in this form",
+          "इस फ़ॉर्म में Wispr Flow का इस्तेमाल",
+        )}
+      >
+        <div className="wispr-form-heading">
+          <AudioLines size={23} aria-hidden="true" />
+          <h2>
+            {say(
+              "Speak with Wispr Flow. Or type.",
+              "Wispr Flow से बोलें। या टाइप करें।",
+            )}
+          </h2>
+          <a
+            href="https://wisprflow.ai/downloads"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {say("Get Flow", "Flow पाएँ")}
+          </a>
         </div>
-        <progress
-          value={stats.resolved}
-          max={stats.total || 1}
-          aria-label="Form completeness"
-        />
-      </div>
+        <ol className="wispr-form-steps">
+          <li>
+            <MousePointer2 size={19} aria-hidden="true" />
+            {say("Choose a text field", "टेक्स्ट वाला खाना चुनें")}
+          </li>
+          <li>
+            <AudioLines size={19} aria-hidden="true" />
+            {say("Use Flow & speak", "Flow चालू करें और बोलें")}
+          </li>
+          <li>
+            <ClipboardCheck size={19} aria-hidden="true" />
+            {say("Check, then Tab", "जाँचें, फिर Tab दबाएँ")}
+          </li>
+        </ol>
+        <details>
+          <summary>{say("How to activate Flow", "Flow कैसे चालू करें")}</summary>
+          <div>
+            <p>
+              {say(
+                "With Wispr Flow installed and set up: on Mac, hold Fn; on Windows, hold Ctrl + Win. Speak, then release to insert text. Use your configured shortcut if different.",
+                "Wispr Flow इंस्टॉल और सेट अप होने पर: Mac पर Fn और Windows पर Ctrl + Win दबाकर रखें। बोलें, फिर छोड़ें ताकि टेक्स्ट भर जाए। आपने शॉर्टकट बदला है तो वही इस्तेमाल करें।",
+              )}
+            </p>
+            <p>
+              {say(
+                "On iPhone, use the Flow keyboard; on Android, use the Flow Bubble in a focused text field. Type counts and dates, and select dropdown answers.",
+                "iPhone पर Flow कीबोर्ड और Android पर चुने हुए टेक्स्ट खाने में Flow Bubble इस्तेमाल करें। गिनती और तारीखें टाइप करें तथा ड्रॉपडाउन में जवाब चुनें।",
+              )}
+            </p>
+            <a
+              href="https://docs.wisprflow.ai/articles/6409258247-starting-your-first-dictation"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {say("Wispr Flow setup guide", "Wispr Flow सेटअप गाइड")}
+            </a>
+          </div>
+        </details>
+      </section>
+      <SurveyQuestions
+        definition={session.definition}
+        locale={session.locale}
+      />
+      {session.definition.source && (
+        <p className="survey-response-note">
+          Enter a number for counts, including 0 when there are none. “Not
+          applicable” is available when earlier answers put a question outside
+          scope. Use Unknown or Declined when needed.
+        </p>
+      )}
       <section className="form-section">
         <h2>Household details</h2>
         <div className="form-fields-grid">
@@ -275,12 +432,36 @@ export function TraditionalForm({
         </div>
       )}
       <div className="form-review-footer">
-        <span>
-          <CheckCheck size={17} />
-          Draft saved on this device
-        </span>
-        <button type="button" className="btn primary" onClick={review}>
-          Review & submit
+        <div className="form-footer-status">
+          <span className="form-draft-status" role="status">
+            <CheckCheck size={17} />
+            {draftSaved ? "Draft saved on this device" : "Draft not saved"}
+          </span>
+          <div className="form-completion">
+            <div>
+              <strong>
+                {stats.resolved} / {stats.total} fields resolved
+              </strong>
+              <span>
+                {issues.length
+                  ? `${issues.length} checks still need attention`
+                  : "Ready to review and submit"}
+              </span>
+            </div>
+            <progress
+              value={stats.resolved}
+              max={stats.total || 1}
+              aria-label="Form completeness"
+            />
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={stats.resolved < stats.total || hasErrors}
+          onClick={review}
+        >
+          Review
         </button>
       </div>
     </section>

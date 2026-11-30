@@ -1,4 +1,5 @@
 import { householdSurvey } from "./household";
+import { censusSurveys, legacyCensusSurveys } from "./census";
 import type { SurveyDefinition } from "./schema";
 
 // Round 3: a repository can return published, validated user definitions here.
@@ -9,11 +10,11 @@ export interface SurveyRepository {
 }
 export const surveyRepository: SurveyRepository = {
   async list() {
-    return [householdSurvey];
+    return censusSurveys;
   },
   async get(id, version) {
-    return id === householdSurvey.id && version === householdSurvey.version
-      ? householdSurvey
-      : undefined;
+    return [...censusSurveys, ...legacyCensusSurveys, householdSurvey].find(
+      (survey) => survey.id === id && survey.version === version,
+    );
   },
 };

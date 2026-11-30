@@ -60,6 +60,6 @@ npm run typecheck
 npm run build
 ```
 
-Then verify setup, the chosen voice sample and actual microphone, manual entry, spelling corrections, three-second spoken previews, review validation, submission/export, refresh, Back/Forward, and a phone-sized view. Automated tests cannot verify that speakers are audible or establish real speech accuracy.
+Then verify setup, the chosen voice sample and actual microphone, manual entry, spelling corrections, two-second spoken previews, review validation, submission/export, refresh, Back/Forward, and a phone-sized view. Automated tests cannot verify that speakers are audible or establish real speech accuracy.
 
-Pages: `/setup`, `/interview/self`, `/interview/assisted`, `/interview/form`, `/demo`, `/review`, `/complete`. `/` redirects to setup; `/interview` restores the saved mode.
+Pages: `/`, `/setup`, `/interview/self`, `/interview/assisted`, `/interview/form`, `/review`, `/complete`. `/` is the landing page; `/interview` restores the saved mode.

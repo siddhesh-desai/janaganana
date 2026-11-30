@@ -4,16 +4,16 @@ import { ConfirmationTimer } from "../lib/confirmation-timer";
 describe("answer confirmation window", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
-  it("reports smooth progress through the same three-second acceptance window", () => {
+  it("reports smooth progress through the same two-second acceptance window", () => {
     const timer = new ConfirmationTimer(),
       progress = vi.fn(),
       next = vi.fn();
     timer.start(vi.fn(), next, progress);
     expect(progress).toHaveBeenLastCalledWith(0);
-    vi.advanceTimersByTime(1500);
+    vi.advanceTimersByTime(1000);
     expect(progress).toHaveBeenLastCalledWith(0.5);
     expect(next).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1500);
+    vi.advanceTimersByTime(1000);
     expect(progress).toHaveBeenLastCalledWith(1);
     expect(next).toHaveBeenCalledOnce();
   });
@@ -29,13 +29,11 @@ describe("answer confirmation window", () => {
     expect(progress).toHaveBeenCalledTimes(calls);
     expect(next).not.toHaveBeenCalled();
   });
-  it("gives the user three seconds before advancing exactly once", () => {
+  it("gives the user two seconds before advancing exactly once", () => {
     const timer = new ConfirmationTimer(),
       tick = vi.fn(),
       next = vi.fn();
     timer.start(tick, next);
-    expect(tick).toHaveBeenLastCalledWith(3);
-    vi.advanceTimersByTime(1000);
     expect(tick).toHaveBeenLastCalledWith(2);
     vi.advanceTimersByTime(1000);
     expect(tick).toHaveBeenLastCalledWith(1);
@@ -50,7 +48,7 @@ describe("answer confirmation window", () => {
     const timer = new ConfirmationTimer(),
       next = vi.fn();
     timer.start(vi.fn(), next);
-    vi.advanceTimersByTime(2999);
+    vi.advanceTimersByTime(1999);
     timer.cancel();
     vi.advanceTimersByTime(10000);
     expect(next).not.toHaveBeenCalled();
@@ -60,7 +58,7 @@ describe("answer confirmation window", () => {
       first = vi.fn(),
       second = vi.fn();
     timer.start(vi.fn(), first);
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
     timer.start(vi.fn(), second);
     vi.advanceTimersByTime(1000);
     expect(first).not.toHaveBeenCalled();
@@ -72,11 +70,11 @@ describe("answer confirmation window", () => {
     const timer = new ConfirmationTimer(),
       next = vi.fn();
     timer.start(vi.fn(), next);
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
     timer.cancel();
     vi.advanceTimersByTime(20000);
     timer.start(vi.fn(), next);
-    vi.advanceTimersByTime(2999);
+    vi.advanceTimersByTime(1999);
     expect(next).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(next).toHaveBeenCalledOnce();

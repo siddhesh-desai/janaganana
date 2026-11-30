@@ -5,7 +5,7 @@ Use the same browser and device intended for the presentation. The current app s
 ## Before presenting
 
 1. Start the app using the [deployment guide](DEPLOYMENT.md).
-2. Open `/setup`, choose the mode and language, and use **Test question voice** for Self voice. Confirm you can hear it, not just that a voice is listed.
+2. Open `/setup`, choose Self voice and the language, then start a disposable session to confirm you can hear the question.
 3. Grant microphone permission when prompted. For remote hosting, use HTTPS. `http://localhost:3000` is suitable for local testing; a phone visiting a laptop's plain HTTP LAN address may not permit microphone access.
 4. Check one real spoken answer in each demo language on the target browser. Automated tests use simulated speech and do not measure pronunciation or recognition accuracy.
 5. Clear only a disposable test session before recording. Keep the manual form as a usable input alternative.
@@ -15,7 +15,7 @@ Use the same browser and device intended for the presentation. The current app s
 | Time      | Show                                                                                                                                      |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 0:00–0:20 | The shared-device interview, English/Hindi choices, and three input modes.                                                                |
-| 0:20–1:20 | Self voice: question playback, automatic microphone, valid answer preview and three-second progress bar. Edit a name before accepting it. |
+| 0:20–1:20 | Self voice: question playback, automatic microphone, valid answer preview and two-second progress bar. Edit a name before accepting it. |
 | 1:20–1:45 | Tap an option to advance immediately. Use Try again to re-answer without hearing the full question repeated.                              |
 | 1:45–2:10 | Assisted voice waits for a screen mic tap; Form entry uses normal inputs and selects.                                                     |
 | 2:10–2:45 | Review the completed record, show a correction and its evidence, acknowledge the review, and Submit record. Download JSON or CSV.         |

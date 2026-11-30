@@ -167,6 +167,52 @@ describe("hands-free interview cycle", () => {
     expect(s.callbacks.answer).not.toHaveBeenCalled();
     expect(s.callbacks.error).toHaveBeenCalled();
   });
+  it.each(["one", "two", "1", "2", "एक", "दो", "दोन"])(
+    "recovers a short %s answer when the browser ends with only an interim result",
+    (text) => {
+      const s = setup();
+      s.controller.ask("How many?", "en-IN", true, false);
+      s.mic.result(text, false);
+      expect(s.callbacks.answer).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2000);
+      expect(s.mic.stop).toHaveBeenCalledOnce();
+      s.mic.onend?.();
+      expect(s.callbacks.answer).toHaveBeenCalledExactlyOnceWith(text);
+      expect(s.callbacks.transcript).toHaveBeenLastCalledWith(text, "");
+      vi.advanceTimersByTime(60000);
+      expect(s.callbacks.error).not.toHaveBeenCalled();
+    },
+  );
+  it("uses the latest hypothesis and prefers the browser's final result", () => {
+    const s = setup();
+    s.controller.ask("How many?", "en-IN", true, false);
+    s.mic.result("one", false);
+    s.mic.result("two", false);
+    s.mic.result("three");
+    s.mic.onend?.();
+    expect(s.callbacks.answer).toHaveBeenCalledExactlyOnceWith("three");
+  });
+  it.each(["", "one hundred", "one or two", "Sunita"])(
+    "does not reuse an earlier digit after it changes to %s",
+    (text) => {
+      const s = setup();
+      s.controller.ask("How many?", "en-IN", true, false);
+      s.mic.result("one", false);
+      s.mic.result(text, false);
+      s.mic.onend?.();
+      expect(s.callbacks.answer).not.toHaveBeenCalled();
+    },
+  );
+  it("does not recover a short provisional answer after a recognition error", () => {
+    const s = setup();
+    s.controller.ask("How many?", "en-IN", true, false);
+    s.mic.result("two", false);
+    const end = s.mic.onend!;
+    s.mic.onerror?.({ error: "network" });
+    end();
+    expect(s.callbacks.answer).not.toHaveBeenCalled();
+    expect(s.callbacks.error).toHaveBeenCalledOnce();
+  });
   it("pauses on no speech instead of restarting indefinitely", () => {
     const s = setup();
     s.controller.ask("Age?", "en-IN");

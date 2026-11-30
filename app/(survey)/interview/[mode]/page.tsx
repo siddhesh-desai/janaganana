@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { interviewModes } from "@/lib/interview-mode";
-export const metadata = { title: "Interview · VaaniSetu" };
+export const metadata = { title: "Interview · Janaganana" };
 export function generateStaticParams() {
   return interviewModes.map((mode) => ({ mode }));
 }

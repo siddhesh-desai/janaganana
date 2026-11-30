@@ -12,10 +12,11 @@ import {
   Play,
   RotateCcw,
   Square,
-  ShieldCheck,
   Volume2,
   X,
 } from "lucide-react";
+import { Brand } from "./brand";
+import { copy } from "@/lib/i18n";
 import { ConfirmationTimer } from "@/lib/confirmation-timer";
 import { tr, type FieldDefinition, type Locale } from "@/lib/survey/schema";
 import type { VoiceState } from "@/lib/voice-interview";
@@ -28,7 +29,7 @@ export type CapturedAnswer = {
     label: string;
     value: string;
     editable?: boolean;
-    inputType?: "text" | "number";
+    inputType?: "text" | "number" | "date";
     min?: number;
     max?: number;
   }[];
@@ -55,6 +56,7 @@ type Props = {
   onEditCapture: (index: number, input: string) => string | null;
   onRetry: () => void;
   onChoice: (value: string) => void;
+  onAnswerStatus: (state: "unknown" | "refused") => void;
   onSubmit: (text: string) => void;
   onAcceptConflict: () => void;
   onKeepConflict: () => void;
@@ -67,12 +69,12 @@ const strings = {
     title: "Voice interview",
     close: "Back to setup",
     starting: "Opening the microphone…",
-    paused: "Take your time",
+    paused: "Interview paused",
     speaking: "Reading the question",
-    listening: "I’m listening",
+    listening: "Recording answer",
     processing: "Checking your answer",
-    captured: "Got it",
-    ready: "One question at a time",
+    captured: "Answer recorded",
+    ready: "Ready for your answer",
     options: "Say an option, or tap to choose",
     confirm: "Confirm & next",
     retry: "Try again",
@@ -82,7 +84,6 @@ const strings = {
     keyboard: "Type an answer",
     send: "Use answer",
     hint: "Speak naturally. A short pause finishes your answer.",
-    private: "Fictional data only · No audio stored",
     countdown: "Continuing in",
     seconds: "s",
     timerPaused: "Countdown paused. Confirm when you’re ready.",
@@ -113,7 +114,6 @@ const strings = {
     keyboard: "उत्तर लिहा",
     send: "उत्तर वापरा",
     hint: "सहज बोला. थोडे थांबल्यावर उत्तर पूर्ण होईल.",
-    private: "फक्त काल्पनिक माहिती · आवाज साठवला जात नाही",
     countdown: "पुढील प्रश्न",
     seconds: "सेकंदात",
     timerPaused: "वेळ थांबवली आहे. तयार झाल्यावर निश्चित करा.",
@@ -144,7 +144,6 @@ const strings = {
     keyboard: "जवाब लिखें",
     send: "जवाब उपयोग करें",
     hint: "आराम से बोलें। थोड़ा रुकने पर जवाब पूरा होगा।",
-    private: "केवल काल्पनिक जानकारी · ऑडियो सहेजा नहीं जाता",
     countdown: "अगला सवाल",
     seconds: "सेकंड में",
     timerPaused: "टाइमर रुका है। तैयार होने पर पुष्टि करें।",
@@ -164,7 +163,7 @@ export function VoiceStage(props: Props) {
   const assisted = props.mode === "assisted",
     micOn = state === "listening" || state === "hearing",
     hearing = state === "hearing";
-  const [seconds, setSeconds] = useState(3);
+  const [seconds, setSeconds] = useState(2);
   const [autoProgress, setAutoProgress] = useState(0);
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState("");
@@ -216,7 +215,7 @@ export function VoiceStage(props: Props) {
     };
   }, []);
   useEffect(() => {
-    setSeconds(3);
+    setSeconds(2);
     setAutoProgress(0);
     editActive.current = false;
     setEditingValue(null);
@@ -236,7 +235,7 @@ export function VoiceStage(props: Props) {
   }, [captured?.id, running, editingValue]);
   useEffect(() => {
     setDraft("");
-    if (captured) setTyping(false);
+    setTyping(false);
   }, [props.question, captured?.id]);
   useEffect(() => {
     if (editingValue !== null) {
@@ -246,7 +245,7 @@ export function VoiceStage(props: Props) {
   }, [editingValue]);
   useEffect(() => {
     if (typing && !captured) typedInput.current?.focus();
-  }, [props.question, typing, captured?.id]);
+  }, [typing, captured?.id]);
   function beginEdit(index: number) {
     if (!captured?.values[index].editable) return;
     confirmationTimer.current.cancel();
@@ -329,11 +328,8 @@ export function VoiceStage(props: Props) {
       }}
     >
       <header className="voice-stage-header">
-        <span className="voice-stage-brand">
-          <AudioLines size={22} />
-          <span>
-            vaanisetu<span>.</span>
-          </span>
+        <span className="brand voice-stage-brand" aria-label="Janaganana">
+          <Brand />
         </span>
         <span className="voice-stage-language">
           {locale === "mr-IN"
@@ -698,10 +694,28 @@ export function VoiceStage(props: Props) {
             </button>
           </div>
         )}
-        <span className="voice-stage-privacy">
-          <ShieldCheck size={13} />
-          {c.private}
-        </span>
+        {!captured && !props.conflict && props.field?.allowUnknown && (
+          <div
+            className="voice-answer-status"
+            role="group"
+            aria-label={tr(props.field.label, locale)}
+          >
+            <button
+              type="button"
+              disabled={props.busy}
+              onClick={() => props.onAnswerStatus("unknown")}
+            >
+              {copy(locale).unknown}
+            </button>
+            <button
+              type="button"
+              disabled={props.busy}
+              onClick={() => props.onAnswerStatus("refused")}
+            >
+              {copy(locale).declined}
+            </button>
+          </div>
+        )}
       </footer>
     </section>
   );

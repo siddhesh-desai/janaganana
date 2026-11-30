@@ -1,4 +1,4 @@
-import type { Recognition } from "./voice";
+import { shortNumberTranscript, type Recognition } from "./voice";
 
 export type VoiceState =
   "idle" | "speaking" | "starting" | "listening" | "hearing" | "processing";
@@ -154,6 +154,7 @@ export class VoiceInterview {
     recognition.interimResults = true;
     recognition.continuous = false;
     let finalText = "",
+      interimText = "",
       ended = false,
       stopping = false;
     let speechDetected = false;
@@ -207,6 +208,7 @@ export class VoiceInterview {
           finalText += `${finalText ? " " : ""}${result[0].transcript}`;
         else interim += result[0].transcript;
       }
+      interimText = interim;
       if (!finalText.trim() && !interim.trim()) return;
       heard();
       this.clear(noSpeech);
@@ -236,12 +238,14 @@ export class VoiceInterview {
       this.clear(silence);
       this.clear(stopTimeout);
       this.recognition = undefined;
-      if (!finalText.trim()) {
+      const answer = finalText.trim() || shortNumberTranscript(interimText);
+      if (!answer) {
         retry();
         return;
       }
       this.callbacks.state("processing");
-      this.callbacks.answer(finalText.trim());
+      this.callbacks.transcript(answer, "");
+      this.callbacks.answer(answer);
     };
     try {
       this.callbacks.state("starting");

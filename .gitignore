@@ -17,3 +17,5 @@ dist/
 *.p12
 *.pfx
 /exports/
+/tmp/
+/output/

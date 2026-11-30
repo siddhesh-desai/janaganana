@@ -7,9 +7,11 @@ import "@fontsource/noto-sans-devanagari/devanagari-400.css";
 import "@fontsource/noto-sans-devanagari/devanagari-600.css";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "VaaniSetu · Every conversation counts",
+  title: "Janaganana · Household Enumeration",
+  applicationName: "Janaganana",
+  icons: { icon: { url: "/janaganana.svg", type: "image/svg+xml" } },
   description:
-    "Turn a multilingual conversation into a reviewable survey record. An independent, fictional-data research prototype.",
+    "Record and review household details in English or Hindi. Independent census survey prototype.",
 };
 export default function RootLayout({
   children,

@@ -18,9 +18,13 @@ const option = z.object({
 });
 export const fieldSchema = z.object({
   id,
+  officialNumber: z.number().int().positive().optional(),
+  officialQuestion: text.optional(),
   label: text,
   question: text,
-  type: z.enum(["text", "integer", "select"]),
+  type: z.enum(["text", "integer", "select", "date"]),
+  allowNotApplicable: z.boolean().default(false),
+  format: z.enum(["mobile", "aadhaar"]).optional(),
   required: z.boolean().default(true),
   allowUnknown: z.boolean().default(false),
   min: z.number().optional(),
@@ -50,6 +54,16 @@ export const surveySchema = z
     version: z.number().int().positive(),
     title: text,
     description: text,
+    source: z
+      .object({
+        title: z.string().min(1),
+        url: z.url(),
+        notification: z.string().min(1),
+        publishedOn: z.string().min(1),
+        verifiedOn: z.string().min(1),
+        responseOptionsUrl: z.url().optional(),
+      })
+      .optional(),
     fields: z.array(fieldSchema),
     groups: z.array(
       z.object({

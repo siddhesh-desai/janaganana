@@ -22,9 +22,9 @@ export const modeDetails = {
   form: {
     title: t("Form entry", "फॉर्म भरा", "फॉर्म भरें"),
     description: t(
-      "Type and select answers. Ideal for an enumerator entering details.",
-      "उत्तरे लिहा आणि निवडा. माहिती नोंदवणाऱ्या व्यक्तीसाठी.",
-      "जवाब लिखें और चुनें। गणनाकर्मी विवरण भर सकता है।",
+      "Dictate text with Wispr Flow, or type and select answers.",
+      "Wispr Flow ने मजकूर बोला किंवा उत्तरे लिहा आणि निवडा.",
+      "Wispr Flow से टेक्स्ट बोलें या जवाब टाइप करके चुनें।",
     ),
   },
 };

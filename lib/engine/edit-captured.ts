@@ -6,6 +6,7 @@ import {
   type Session,
   type Target,
 } from "./session";
+import { parseFieldInput } from "../survey/input";
 
 /** A deliberate edit retains the original transcription in the correction history. */
 export function editCapturedValue(
@@ -27,12 +28,7 @@ export function editCapturedValue(
         "This answer cannot be edited here. Please answer the question again.",
     };
   const transcript = input.trim();
-  const value =
-    field.type === "integer"
-      ? transcript
-        ? Number(transcript)
-        : NaN
-      : transcript;
+  const value = parseFieldInput(field, transcript);
   const result = applyTurn(session, {
     id: newId(),
     revision: session.revision,

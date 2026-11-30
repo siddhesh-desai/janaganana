@@ -47,6 +47,8 @@ export function exportCSV(session: Session): string {
       "state",
       "source",
       "evidence",
+      "derived_from",
+      "as_of",
     ],
   ];
   for (const target of targets(session)) {
@@ -61,8 +63,10 @@ export function exportCSV(session: Session): string {
       target.fieldId,
       answer.value,
       answer.state,
-      answer.evidence?.source,
+      answer.derivedFrom ? "calculated" : answer.evidence?.source,
       answer.evidence?.quote,
+      answer.derivedFrom?.fieldId,
+      answer.derivedFrom?.asOf,
     ]);
   }
   return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");

@@ -5,11 +5,11 @@ import type { InterviewMode } from "./interview-mode";
 export type Phase = "setup" | "interview" | "review";
 export const interviewPath = (mode: InterviewMode) => `/interview/${mode}`;
 export function phaseForPath(path: string): Phase {
-  if (path === "/demo" || path.startsWith("/interview")) return "interview";
+  if (path.startsWith("/interview")) return "interview";
   if (path === "/review" || path === "/complete") return "review";
   return "setup";
 }
-const changed = "vaanisetu:navigate";
+const changed = "janaganana:navigate";
 const snapshot = () => window.location.pathname;
 function subscribe(listener: () => void) {
   window.addEventListener("popstate", listener);

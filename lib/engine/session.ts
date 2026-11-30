@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { interviewModes, type InterviewMode } from "../interview-mode";
+import { isValidDate, notApplicable } from "../survey/input";
+import { todayISO } from "../survey/spoken-date";
+import { derivedAge } from "../survey/census-derived";
+import {
+  canMarkNotApplicable,
+  censusValueError,
+  isQuestionSkipped,
+} from "../survey/census-rules";
 import {
   surveySchema,
   tr,
@@ -11,6 +19,7 @@ import {
 const answerSchema = z.object({
   value: z.union([z.string(), z.number(), z.null()]),
   state: z.enum(["missing", "captured", "unknown", "refused"]),
+  derivedFrom: z.object({ fieldId: z.string(), asOf: z.string() }).optional(),
   evidence: z
     .object({
       quote: z.string(),
@@ -105,6 +114,39 @@ export function answersFor(session: Session, target: Target) {
     (r) => r.id === target.recordId,
   )?.answers;
 }
+/** Controls and spoken options use the same applicability rules as validation. */
+export function entryFieldFor(session: Session, target: Target) {
+  const field = fieldFor(session, target);
+  if (
+    !field ||
+    !field.allowNotApplicable ||
+    canMarkNotApplicable(session, target, field)
+  )
+    return field;
+  return {
+    ...field,
+    allowNotApplicable: false,
+    options: field.options.filter((option) => option.value !== notApplicable),
+  };
+}
+export function answerError(
+  session: Session,
+  target: Target,
+  value: string | number | null,
+  state: Patch["state"],
+) {
+  const field = fieldFor(session, target);
+  if (!field) return "Unknown field.";
+  const calculated = derivedAge(session, target);
+  if (calculated && (state !== "captured" || value !== calculated.value))
+    return "Age is calculated from date of birth. Correct the date of birth to change it.";
+  return (
+    validValue(field, value, state) ??
+    (state === "captured"
+      ? censusValueError(session, target, field, value)
+      : null)
+  );
+}
 export function answerFor(
   session: Session,
   target: Target,
@@ -130,8 +172,24 @@ export function validValue(
     return field.allowUnknown && value === null
       ? null
       : "This answer needs a known value.";
+  if (field.allowNotApplicable && value === notApplicable) return null;
+  if (
+    field.type === "date" &&
+    (typeof value !== "string" || !isValidDate(value) || value > todayISO())
+  )
+    return "Say a complete date, such as 15 August 1990 or 15/08/1990. Use a real date no later than today.";
+  if (
+    field.format === "mobile" &&
+    (typeof value !== "string" || !/^\d{10}$/.test(value))
+  )
+    return "Enter a 10-digit mobile number.";
+  if (
+    field.format === "aadhaar" &&
+    (typeof value !== "string" || !/^\d{12}$/.test(value))
+  )
+    return "Enter a 12-digit Aadhaar number.";
   if (field.type === "integer") {
-    if (typeof value !== "number" || !Number.isInteger(value))
+    if (typeof value !== "number" || !Number.isSafeInteger(value))
       return "Use a whole number.";
     if (
       (field.min !== undefined && value < field.min) ||
@@ -197,6 +255,41 @@ export function prepareRepeatRecords(session: Session): Session {
   }
   return next;
 }
+/** Derived skips have no respondent evidence and are cleared when scope changes. */
+export function reconcileApplicability(session: Session): Session {
+  const next = structuredClone(session);
+  for (const target of targets(next)) {
+    const answer = answerFor(next, target)!;
+    const calculated = derivedAge(next, target);
+    if (calculated) {
+      answersFor(next, target)![target.fieldId] = {
+        value: calculated.value,
+        state: "captured",
+        derivedFrom: { fieldId: calculated.fieldId, asOf: calculated.asOf },
+      };
+      continue;
+    }
+    if (answer.derivedFrom) {
+      answersFor(next, target)![target.fieldId] = {
+        value: null,
+        state: "missing",
+      };
+      continue;
+    }
+    if (isQuestionSkipped(next, target)) {
+      answersFor(next, target)![target.fieldId] = {
+        value: notApplicable,
+        state: "captured",
+      };
+    } else if (answer.value === notApplicable && !answer.evidence) {
+      answersFor(next, target)![target.fieldId] = {
+        value: null,
+        state: "missing",
+      };
+    }
+  }
+  return next;
+}
 export function applyTurn(
   session: Session,
   turn: Turn,
@@ -237,7 +330,7 @@ export function applyTurn(
         "Several values were proposed for the same field. Please clarify.",
       ]);
     seen.add(key);
-    const error = validValue(field, patch.value, patch.state);
+    const error = answerError(session, patch.target, patch.value, patch.state);
     if (error)
       return unchanged([`${tr(field.label, session.locale)}: ${error}`]);
     if (
@@ -264,7 +357,7 @@ export function applyTurn(
     };
   }
   next.processedTurns.push(turn.id);
-  return { session: next, errors: [], conflicts: [] };
+  return { session: reconcileApplicability(next), errors: [], conflicts: [] };
 }
 export function undo(session: Session): Session {
   const last = session.history.at(-1);
@@ -279,6 +372,7 @@ export function undo(session: Session): Session {
 export function problems(session: Session): Problem[] {
   const issues: Problem[] = [];
   for (const target of targets(session)) {
+    if (isQuestionSkipped(session, target)) continue;
     const field = fieldFor(session, target)!,
       answer = answerFor(session, target)!;
     if (field.required && answer.state === "missing")
@@ -287,7 +381,7 @@ export function problems(session: Session): Problem[] {
         message: `${tr(field.label, session.locale)} is still needed.`,
       });
     if (answer.state !== "missing") {
-      const error = validValue(field, answer.value, answer.state);
+      const error = answerError(session, target, answer.value, answer.state);
       if (error) issues.push({ target, message: error });
     }
   }
@@ -304,12 +398,17 @@ export function problems(session: Session): Problem[] {
 }
 export function progress(session: Session) {
   const required = targets(session).filter(
-    (t) => fieldFor(session, t)!.required,
+    (t) => fieldFor(session, t)!.required && !isQuestionSkipped(session, t),
   );
   return {
     total: required.length,
-    resolved: required.filter((t) => answerFor(session, t)!.state !== "missing")
-      .length,
+    resolved: required.filter((t) => {
+      const answer = answerFor(session, t)!;
+      return (
+        answer.state !== "missing" &&
+        !answerError(session, t, answer.value, answer.state)
+      );
+    }).length,
   };
 }
 export function complete(session: Session): Session {

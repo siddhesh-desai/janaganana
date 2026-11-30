@@ -9,7 +9,7 @@ export class ConfirmationTimer {
   ) {
     this.cancel();
     const generation = this.generation;
-    const deadline = Date.now() + 3000;
+    const deadline = Date.now() + 2000;
     let lastSecond = -1;
     const update = () => {
       if (generation !== this.generation) return;
@@ -19,7 +19,7 @@ export class ConfirmationTimer {
         lastSecond = seconds;
         tick(seconds);
       }
-      progress?.(1 - remaining / 3000);
+      progress?.(1 - remaining / 2000);
       if (!remaining) {
         this.cancel();
         elapsed();

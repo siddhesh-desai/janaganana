@@ -74,7 +74,11 @@ describe("editing a pending spoken answer", () => {
       editCapturedValue(preview, target, "39").session.data.groups.members[0]
         .answers.age.value,
     ).toBe(39);
-    for (const input of ["145", "-1", "thirty", ""]) {
+    expect(
+      editCapturedValue(preview, target, "thirty").session.data.groups
+        .members[0].answers.age.value,
+    ).toBe(30);
+    for (const input of ["145", "-1", "thirty point five", ""]) {
       const result = editCapturedValue(preview, target, input);
       expect(result.error).not.toBeNull();
       expect(result.session).toBe(preview);

@@ -1,6 +1,7 @@
 import { supportedLocale } from "./supported-locales";
 import {
   sessionSchema,
+  reconcileApplicability,
   fieldFor,
   answerFor,
   targets,
@@ -8,7 +9,7 @@ import {
   problems,
   type Session,
 } from "./engine/session";
-const KEY = "vaanisetu.draft.v1";
+const KEY = "janaganana.draft.v1";
 export function saveDraft(session: Session) {
   localStorage.setItem(KEY, JSON.stringify(session));
 }
@@ -42,7 +43,10 @@ export function loadDraft(): Session | null {
   }
   if (session.completed && problems(session).length)
     throw new Error("Saved confirmation is invalid.");
-  return { ...session, locale: supportedLocale(session.locale) };
+  return reconcileApplicability({
+    ...session,
+    locale: supportedLocale(session.locale),
+  });
 }
 export function clearDraft() {
   localStorage.removeItem(KEY);

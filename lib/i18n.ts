@@ -1,6 +1,6 @@
 import type { Locale } from "./survey/schema";
 const english = {
-  start: "Start an interview",
+  start: "Begin enumeration",
   resume: "Resume interview",
   interview: "Interview",
   review: "Review",
@@ -11,7 +11,7 @@ const english = {
   process: "Use this answer",
   transcript: "Your answer",
   next: "Next question",
-  record: "The record, taking shape",
+  record: "Household record",
   undo: "Undo last change",
   edit: "Edit",
   cancel: "Cancel",
@@ -24,7 +24,6 @@ const english = {
   missing: "Not answered",
   unknown: "Unknown",
   declined: "Declined",
-  sample: "Sample replay",
   guided: "Show example answers",
   hideGuide: "Hide example answers",
   clear: "Clear session",
@@ -32,7 +31,16 @@ const english = {
   question: "Choose a field to ask about",
   household: "Household interview",
   language: "Interview language",
-  complete: "A conversation, now a complete record.",
+  complete: "Enumeration record confirmed",
+  reviewTitle: "Review enumeration details",
+  reviewStage: "RECORD VERIFICATION",
+  confirmedStage: "VERIFICATION COMPLETE",
+  completionHint:
+    "Your confirmed record is saved on this device and available for download.",
+  reviewIssues: "Details requiring correction",
+  memberRecords: "Member records",
+  householdDetails: "Household details",
+  exportHint: "Download the full record (JSON) or an answer table (CSV).",
   completed: "Record confirmed",
   useExample: "Use this sample answer",
   exampleLabel: "Fictional example • change these details",
@@ -46,21 +54,36 @@ const english = {
   startOver: "Start another interview",
   reopen: "Reopen to make a correction",
   remove: "Remove member",
-  reviewHint: "Check each answer and any corrections before confirming.",
-  warning: "Fictional data only. Independent research prototype.",
+  reviewHint:
+    "Verify household and member details. Correct any errors before confirming.",
   privacy:
-    "Answers stay in this browser. Browser speech may use an online provider. No audio is stored by VaaniSetu.",
-  welcome: "Start with a conversation.",
-  setupHint: "Pick a language. Ask, listen, and let the record take shape.",
+    "Answers stay in this browser. Browser speech may use an online provider. No audio is stored by this application.",
+  welcome: "Begin household survey",
+  setupHint: "Select your preferred entry method and language.",
   live: "Live interview",
   more: "Details",
   noKey: "No account or API key needed",
   remaining: "needs attention",
-  confirmation: "I reviewed this fictional record and confirm the answers.",
+  confirmation:
+    "I have reviewed the details and confirm that the information is correct.",
 };
 type Copy = typeof english;
 const mr: Copy = {
   ...english,
+  remaining: "दुरुस्ती आवश्यक",
+  reviewTitle: "गणनेच्या तपशीलांचे पुनरावलोकन करा",
+  reviewStage: "नोंदीची पडताळणी",
+  confirmedStage: "पडताळणी पूर्ण",
+  complete: "गणनेची नोंद निश्चित केली",
+  completed: "नोंद निश्चित केली",
+  completionHint:
+    "निश्चित केलेली नोंद या उपकरणावर जतन केली आहे आणि डाउनलोडसाठी उपलब्ध आहे.",
+  reviewHint: "कुटुंब आणि सदस्यांचे तपशील तपासा. निश्चित करण्यापूर्वी चुका दुरुस्त करा.",
+  reviewIssues: "दुरुस्ती आवश्यक असलेले तपशील",
+  memberRecords: "सदस्यांच्या नोंदी",
+  householdDetails: "कुटुंबाचे तपशील",
+  exportHint: "संपूर्ण नोंद (JSON) किंवा उत्तरांचा तक्ता (CSV) डाउनलोड करा.",
+
   start: "मुलाखत सुरू करा",
   resume: "मुलाखत पुढे सुरू ठेवा",
   interview: "मुलाखत",
@@ -91,12 +114,26 @@ const mr: Copy = {
   preview: "नोंद तपासा",
   progress: "तुमची प्रगती",
   allDone: "सर्व उत्तरे मिळाली. आता नोंद तपासूया.",
-  confirmation: "मी ही काल्पनिक नोंद तपासली आहे आणि उत्तरे निश्चित करतो.",
-  welcome: "संवादातून सुरुवात करा.",
-  setupHint: "भाषा निवडा. प्रश्न विचारा, ऐका आणि नोंद तयार करा.",
+  confirmation: "मी तपशील तपासले आहेत आणि दिलेली माहिती बरोबर असल्याची खात्री करतो.",
+  welcome: "कुटुंब सर्वेक्षण सुरू करा",
+  setupHint: "माहिती भरण्याची पद्धत आणि भाषा निवडा.",
 };
 const hi: Copy = {
   ...english,
+  remaining: "सुधार आवश्यक",
+  reviewTitle: "गणना विवरण की समीक्षा करें",
+  reviewStage: "रिकॉर्ड का सत्यापन",
+  confirmedStage: "सत्यापन पूर्ण",
+  complete: "गणना रिकॉर्ड की पुष्टि हो गई",
+  completed: "रिकॉर्ड की पुष्टि हो गई",
+  completionHint:
+    "पुष्ट रिकॉर्ड इस डिवाइस पर सहेजा गया है और डाउनलोड के लिए उपलब्ध है।",
+  reviewHint: "परिवार और सदस्यों का विवरण जांचें। पुष्टि से पहले त्रुटियां सुधारें।",
+  reviewIssues: "सुधार के लिए आवश्यक विवरण",
+  memberRecords: "सदस्यों के रिकॉर्ड",
+  householdDetails: "परिवार का विवरण",
+  exportHint: "पूरा रिकॉर्ड (JSON) या उत्तर तालिका (CSV) डाउनलोड करें।",
+
   start: "साक्षात्कार शुरू करें",
   resume: "साक्षात्कार जारी रखें",
   interview: "साक्षात्कार",
@@ -127,9 +164,10 @@ const hi: Copy = {
   preview: "रिकॉर्ड की समीक्षा",
   progress: "आपकी प्रगति",
   allDone: "सभी उत्तर मिल गए। अब समीक्षा करें।",
-  confirmation: "मैंने इस काल्पनिक रिकॉर्ड की समीक्षा की है और उत्तरों की पुष्टि करता हूं।",
-  welcome: "एक बातचीत से शुरुआत करें।",
-  setupHint: "भाषा चुनें। सवाल पूछें, सुनें और रिकॉर्ड तैयार करें।",
+  confirmation:
+    "मैंने विवरण की समीक्षा की है और पुष्टि करता हूं कि दी गई जानकारी सही है।",
+  welcome: "परिवार सर्वेक्षण शुरू करें",
+  setupHint: "जानकारी भरने का तरीका और भाषा चुनें।",
 };
 export const copy = (locale: Locale) =>
   locale === "mr-IN" ? mr : locale === "hi-IN" ? hi : english;

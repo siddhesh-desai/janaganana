@@ -1,4 +1,10 @@
 import type { FieldDefinition } from "../survey/schema";
+import {
+  choiceInput,
+  isNotApplicable,
+  notApplicable,
+  parseFieldInput,
+} from "../survey/input";
 import { fieldFor, type Patch, type Session, type Target } from "./session";
 import { interviewCommand, numberedChoice } from "../interview-dialogue";
 
@@ -112,7 +118,43 @@ function fieldValue(
   active: boolean,
 ): string | number | undefined {
   const text = normalise(raw).trim();
+  if (field.officialNumber && !active) return undefined;
+  if (active && field.allowNotApplicable && isNotApplicable(raw))
+    return notApplicable;
+  // Normalize the active structured answer and language-list formatting.
+  if (
+    field.type === "date" ||
+    field.format ||
+    field.id === "pe14" ||
+    (field.officialNumber && field.type === "integer")
+  )
+    return active ? parseFieldInput(field, raw) : undefined;
+  if (field.officialNumber && field.type === "text")
+    return active && raw.trim().length <= 200 ? raw.trim() : undefined;
   if (field.type === "select") {
+    const direct = active ? choiceInput(field, raw) : undefined;
+    if (direct !== undefined) return direct;
+    // Check only the clause for this field: another field may legitimately say “not applicable”.
+    const clauses = raw
+      .split(/[,;.!।\n]/)
+      .map((clause) => clause.trim())
+      .filter(Boolean);
+    const explicitChoices = clauses
+      .map((clause) => choiceInput(field, clause))
+      .filter((value) => value !== undefined);
+    if (new Set(explicitChoices).size > 1) return undefined;
+    const relevant =
+      clauses.find((clause) =>
+        field.options.some((option) =>
+          [
+            option.value.replaceAll("_", " "),
+            ...Object.values(option.label),
+            ...option.aliases,
+          ].some((alias) => includesWord(normalise(clause), alias)),
+        ),
+      ) ?? raw;
+    if (/\b(?:not|isn't|don't|doesn't|no)\b|नहीं|नही/u.test(normalise(relevant)))
+      return choiceInput(field, relevant);
     const numbered = active ? numberedChoice(field, raw) : undefined;
     if (numbered) return numbered;
     const options = field.options
@@ -144,6 +186,9 @@ function fieldValue(
     .sort((a, b) => b.length - a.length)
     .find((h) => includesWord(text, h));
   if (field.type === "integer") {
+    const direct = active ? parseFieldInput(field, raw) : undefined;
+    if (typeof direct === "number") return direct;
+    if (/\d[.,]\d|\b(?:point|decimal)\b/u.test(text)) return undefined;
     if (!active && !hint) return undefined;
     let candidates = numbers(text);
     if (hint) {
@@ -285,17 +330,19 @@ export const ruleProvider: ExtractionProvider = {
           .map((s) => s.trim())
           .filter(Boolean);
         const quote =
-          clauses.find((clause) =>
-            field.hints.some((h) => includesWord(normalise(clause), h)),
-          ) ??
-          clauses.find(
-            (clause) =>
-              field.type === "select" &&
-              field.options
-                .find((o) => o.value === value)
-                ?.aliases.some((a) => includesWord(normalise(clause), a)),
-          ) ??
-          (clauses.length === 1 ? clauses[0] : raw);
+          field.type === "date" || field.format
+            ? raw
+            : (clauses.find((clause) =>
+                field.hints.some((h) => includesWord(normalise(clause), h)),
+              ) ??
+              clauses.find(
+                (clause) =>
+                  field.type === "select" &&
+                  field.options
+                    .find((o) => o.value === value)
+                    ?.aliases.some((a) => includesWord(normalise(clause), a)),
+              ) ??
+              (clauses.length === 1 ? clauses[0] : raw));
         patches.push({
           target: fieldTarget,
           value,

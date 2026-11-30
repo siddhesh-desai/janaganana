@@ -1,6 +1,6 @@
 > Historical planning document supplied for this project. It includes proposed features, languages, targets and event information that may differ from the shipped app. The [README](../README.md) describes current functionality. External/event claims in this proposal have not been revalidated as part of repository preparation.
 
-# VaaniSetu — Technical Design Document
+# Janaganana — Technical Design Document
 **Round 2 · India Runs on Voice · Squadron · v1.0 · 28 November 2026**
 
 Tagline: Every conversation counts. Theme: Public infrastructure and civic services. New idea; Maharashtra. Deadline: 30 November 2026, 23:59 IST (authenticated dashboard). Working name, not trademark cleared. Independent research prototype, not an official census application.
