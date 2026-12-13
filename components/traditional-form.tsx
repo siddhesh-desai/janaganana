@@ -31,6 +31,7 @@ export type ManualCommit = (
 type Props = {
   session: Session;
   draftSaved?: boolean;
+  legacyInference?: (target: Target) => string | undefined;
   onCommit: ManualCommit;
   onAdd: (groupId: string) => void;
   onRemove: (groupId: string, id: string) => void;
@@ -43,6 +44,7 @@ function FormField({
   session,
   onCommit,
   onValidity,
+  inferenceReason,
 }: {
   field: FieldDefinition;
   target: Target;
@@ -50,6 +52,7 @@ function FormField({
   session: Session;
   onCommit: ManualCommit;
   onValidity: (key: string, error: string | null) => void;
+  inferenceReason?: string;
 }) {
   const key = JSON.stringify(target),
     id = `form-${target.groupId ?? "household"}-${target.recordId ?? "root"}-${field.id}`;
@@ -91,6 +94,7 @@ function FormField({
       field.type === "integer" ? `${id}-hint` : null,
       field.type === "text" ? `${id}-dictation` : null,
       validationError ? `${id}-error` : null,
+      inferenceReason ? `${id}-inference` : null,
     ]
       .filter(Boolean)
       .join(" ") || undefined;
@@ -188,6 +192,12 @@ function FormField({
           {validationError}
         </p>
       )}
+      {inferenceReason && (
+        <small className="answer-inference" id={`${id}-inference`}>
+          <strong>{session.locale === "hi-IN" ? "अनुमानित" : "Inferred"}</strong>
+          {inferenceReason}
+        </small>
+      )}
       {!answer.derivedFrom &&
         (field.allowUnknown ||
           (entryField.allowNotApplicable && field.type !== "select")) && (
@@ -233,6 +243,7 @@ function FormField({
 export function TraditionalForm({
   session,
   draftSaved = true,
+  legacyInference,
   onCommit,
   onAdd,
   onRemove,
@@ -275,6 +286,9 @@ export function TraditionalForm({
         session={session}
         onCommit={onCommit}
         onValidity={markValidity}
+        inferenceReason={
+          answer.evidence?.inferenceReason ?? legacyInference?.(target)
+        }
       />
     );
   return (
@@ -289,68 +303,70 @@ export function TraditionalForm({
           )}
         </p>
       </div>
-      <section
-        className="wispr-form-guide"
-        aria-label={say(
-          "Using Wispr Flow in this form",
-          "इस फ़ॉर्म में Wispr Flow का इस्तेमाल",
-        )}
-      >
-        <div className="wispr-form-heading">
-          <AudioLines size={23} aria-hidden="true" />
-          <h2>
-            {say(
-              "Speak with Wispr Flow. Or type.",
-              "Wispr Flow से बोलें। या टाइप करें।",
-            )}
-          </h2>
-          <a
-            href="https://wisprflow.ai/downloads"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {say("Get Flow", "Flow पाएँ")}
-          </a>
-        </div>
-        <ol className="wispr-form-steps">
-          <li>
-            <MousePointer2 size={19} aria-hidden="true" />
-            {say("Choose a text field", "टेक्स्ट वाला खाना चुनें")}
-          </li>
-          <li>
-            <AudioLines size={19} aria-hidden="true" />
-            {say("Use Flow & speak", "Flow चालू करें और बोलें")}
-          </li>
-          <li>
-            <ClipboardCheck size={19} aria-hidden="true" />
-            {say("Check, then Tab", "जाँचें, फिर Tab दबाएँ")}
-          </li>
-        </ol>
-        <details>
-          <summary>{say("How to activate Flow", "Flow कैसे चालू करें")}</summary>
-          <div>
-            <p>
+      {session.mode !== "conversation" && (
+        <section
+          className="wispr-form-guide"
+          aria-label={say(
+            "Using Wispr Flow in this form",
+            "इस फ़ॉर्म में Wispr Flow का इस्तेमाल",
+          )}
+        >
+          <div className="wispr-form-heading">
+            <AudioLines size={23} aria-hidden="true" />
+            <h2>
               {say(
-                "With Wispr Flow installed and set up: on Mac, hold Fn; on Windows, hold Ctrl + Win. Speak, then release to insert text. Use your configured shortcut if different.",
-                "Wispr Flow इंस्टॉल और सेट अप होने पर: Mac पर Fn और Windows पर Ctrl + Win दबाकर रखें। बोलें, फिर छोड़ें ताकि टेक्स्ट भर जाए। आपने शॉर्टकट बदला है तो वही इस्तेमाल करें।",
+                "Speak with Wispr Flow. Or type.",
+                "Wispr Flow से बोलें। या टाइप करें।",
               )}
-            </p>
-            <p>
-              {say(
-                "On iPhone, use the Flow keyboard; on Android, use the Flow Bubble in a focused text field. Type counts and dates, and select dropdown answers.",
-                "iPhone पर Flow कीबोर्ड और Android पर चुने हुए टेक्स्ट खाने में Flow Bubble इस्तेमाल करें। गिनती और तारीखें टाइप करें तथा ड्रॉपडाउन में जवाब चुनें।",
-              )}
-            </p>
+            </h2>
             <a
-              href="https://docs.wisprflow.ai/articles/6409258247-starting-your-first-dictation"
+              href="https://wisprflow.ai/downloads"
               target="_blank"
               rel="noreferrer"
             >
-              {say("Wispr Flow setup guide", "Wispr Flow सेटअप गाइड")}
+              {say("Get Flow", "Flow पाएँ")}
             </a>
           </div>
-        </details>
-      </section>
+          <ol className="wispr-form-steps">
+            <li>
+              <MousePointer2 size={19} aria-hidden="true" />
+              {say("Choose a text field", "टेक्स्ट वाला खाना चुनें")}
+            </li>
+            <li>
+              <AudioLines size={19} aria-hidden="true" />
+              {say("Use Flow & speak", "Flow चालू करें और बोलें")}
+            </li>
+            <li>
+              <ClipboardCheck size={19} aria-hidden="true" />
+              {say("Check, then Tab", "जाँचें, फिर Tab दबाएँ")}
+            </li>
+          </ol>
+          <details>
+            <summary>{say("How to activate Flow", "Flow कैसे चालू करें")}</summary>
+            <div>
+              <p>
+                {say(
+                  "With Wispr Flow installed and set up: on Mac, hold Fn; on Windows, hold Ctrl + Win. Speak, then release to insert text. Use your configured shortcut if different.",
+                  "Wispr Flow इंस्टॉल और सेट अप होने पर: Mac पर Fn और Windows पर Ctrl + Win दबाकर रखें। बोलें, फिर छोड़ें ताकि टेक्स्ट भर जाए। आपने शॉर्टकट बदला है तो वही इस्तेमाल करें।",
+                )}
+              </p>
+              <p>
+                {say(
+                  "On iPhone, use the Flow keyboard; on Android, use the Flow Bubble in a focused text field. Type counts and dates, and select dropdown answers.",
+                  "iPhone पर Flow कीबोर्ड और Android पर चुने हुए टेक्स्ट खाने में Flow Bubble इस्तेमाल करें। गिनती और तारीखें टाइप करें तथा ड्रॉपडाउन में जवाब चुनें।",
+                )}
+              </p>
+              <a
+                href="https://docs.wisprflow.ai/articles/6409258247-starting-your-first-dictation"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {say("Wispr Flow setup guide", "Wispr Flow सेटअप गाइड")}
+              </a>
+            </div>
+          </details>
+        </section>
+      )}
       <SurveyQuestions
         definition={session.definition}
         locale={session.locale}

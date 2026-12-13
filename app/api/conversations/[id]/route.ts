@@ -273,6 +273,7 @@ export async function POST(r: Request, ctx: Context) {
                 state: p.state,
                 correction: true,
                 quote,
+                inferenceReason: item.inferenceReason,
               },
             ],
           });

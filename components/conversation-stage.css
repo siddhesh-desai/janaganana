@@ -219,13 +219,21 @@
   width: 100%;
   margin: 24px;
 }
-.conversation-assumptions {
-  background: #f7f9ef;
-  border: 1px solid #dbe5c9;
-  border-radius: 16px;
-  padding: 18px 22px;
-  margin: 20px 0;
-  line-height: 1.65;
+.conversation-review-notes {
+  padding-inline-start: 20px;
+  color: #526779;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.answer-inference {
+  display: block;
+  color: #526779;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.answer-inference > strong {
+  color: #17375d;
+  margin-inline-end: 0.45em;
 }
 .conversation-transcript-details {
   padding: 20px;

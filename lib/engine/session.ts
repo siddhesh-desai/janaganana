@@ -25,6 +25,7 @@ const answerSchema = z.object({
       quote: z.string(),
       source: z.enum(["browser", "dictation", "manual", "replay", "sarvam"]),
       turnId: z.string(),
+      inferenceReason: z.string().optional(),
     })
     .optional(),
 });
@@ -47,6 +48,7 @@ const patchSchema = z.object({
   state: z.enum(["captured", "unknown", "refused"]),
   correction: z.boolean(),
   quote: z.string().min(1).max(4000).optional(),
+  inferenceReason: z.string().optional(),
 });
 export const sessionSchema = z.object({
   mode: z.enum(interviewModes).default("self"),
@@ -353,7 +355,14 @@ export function applyTurn(
     answersFor(next, patch.target)![patch.target.fieldId] = {
       value: patch.value,
       state: patch.state,
-      evidence: { quote: patch.quote!, source: turn.source, turnId: turn.id },
+      evidence: {
+        quote: patch.quote!,
+        source: turn.source,
+        turnId: turn.id,
+        ...(patch.inferenceReason && {
+          inferenceReason: patch.inferenceReason,
+        }),
+      },
     };
   }
   next.processedTurns.push(turn.id);

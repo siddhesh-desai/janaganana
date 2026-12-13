@@ -35,7 +35,7 @@ export function ConversationTranscript({
   useEffect(() => {
     if (panel.current && follow.current)
       panel.current.scrollTop = panel.current.scrollHeight;
-  }, [content]);
+  }, [content, partial]);
   return (
     <section
       className="voice-capture-card conversation-transcript-panel"
@@ -57,7 +57,7 @@ export function ConversationTranscript({
               el.scrollHeight - el.clientHeight - el.scrollTop < 48;
         }}
       >
-        {!clips.length && (
+        {!clips.length && !partial && (
           <p className="conversation-transcript">
             {say(
               "Your conversation will appear here…",
@@ -71,15 +71,23 @@ export function ConversationTranscript({
             clip.translation.status === "done" ? (
               clip.translation.text
             ) : (
-              <span className="conversation-transcript-pending">
-                {say(
-                  "Preparing this part of your transcript…",
-                  "बातचीत का यह हिस्सा तैयार हो रहा है…",
-                )}
-              </span>
+              <>
+                <span className="conversation-transcript-pending">
+                  {say("Original speech", "मूल बातचीत")}
+                </span>{" "}
+                {clip.transcript}
+              </>
             )}
           </p>
         ))}
+        {partial && (
+          <p className="conversation-transcript">
+            <span className="conversation-transcript-pending">
+              {say("Live", "लाइव")}
+            </span>{" "}
+            {partial}
+          </p>
+        )}
       </div>
       <p className="conversation-translation-status" role="status">
         {needsRetry

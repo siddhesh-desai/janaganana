@@ -1,15 +1,41 @@
 import { z } from "zod";
 import type { FieldDefinition, SurveyDefinition } from "../../survey/schema";
 import { GeminiError } from "./gemini";
-export const cell = (f: FieldDefinition) => {
-  let value: z.ZodType =
-    f.type === "integer"
-      ? z.number().int()
-      : f.type === "select"
-        ? z.enum(f.options.map((o) => o.value) as [string, ...string[]])
-        : z.string();
-  return value.nullable();
-};
+function cell(field: FieldDefinition) {
+  const label = field.label["en-IN"].trim().replace(/[.:]+$/, "");
+  let schema: z.ZodType;
+  let instructions: string;
+  switch (field.type) {
+    case "integer": {
+      schema = z.number().int();
+      const limits = [
+        field.min === undefined ? "" : `at least ${field.min}`,
+        field.max === undefined ? "" : `at most ${field.max}`,
+      ].filter(Boolean);
+      instructions = `Return a JSON integer${limits.length ? " " + limits.join(" and ") : ""}.`;
+      break;
+    }
+    case "select":
+      schema = z.enum(field.options.map((option) => option.value));
+      instructions = "Return one of the allowed option codes as a JSON string.";
+      break;
+    case "date":
+      schema = z.string();
+      instructions =
+        "Return a complete calendar date as a YYYY-MM-DD JSON string.";
+      break;
+    default:
+      schema = z.string();
+      instructions = field.format
+        ? `Return ${field.format === "mobile" ? "a 10-digit mobile number" : "a 12-digit Aadhaar number"} as a JSON string and preserve leading zeroes.`
+        : "Return a JSON string and preserve leading zeroes in identifiers.";
+  }
+  return schema
+    .nullable()
+    .describe(
+      `${label}. ${instructions} Use null if the answer is missing or unsupported.`,
+    );
+}
 export function interviewOutputSchema(survey: SurveyDefinition) {
   const fields = (list: FieldDefinition[]) =>
     z.strictObject(Object.fromEntries(list.map((f) => [f.id, cell(f)])));
@@ -91,7 +117,19 @@ export async function extractInterview(input: {
             },
           ],
         },
-        contents: [{ parts: [{ text: JSON.stringify(input) }] }],
+        contents: [
+          {
+            parts: [
+              {
+                text: JSON.stringify({
+                  survey: input.survey,
+                  transcript: input.transcript,
+                  context: input.context,
+                }),
+              },
+            ],
+          },
+        ],
         generationConfig: {
           responseMimeType: "application/json",
           responseJsonSchema: grammar(z.toJSONSchema(schema)),

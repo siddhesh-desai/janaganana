@@ -20,11 +20,16 @@ import {
   problems,
   progress,
   fieldFor,
+  answerFor,
+  targets,
   type Target,
 } from "@/lib/engine/session";
 import { exportJSON, exportCSV } from "@/lib/engine/export";
 import { audioBuffer } from "@/lib/conversation/local-buffer";
-import { startRealtime } from "@/lib/conversation/realtime";
+import {
+  startRealtime,
+  type MicrophoneStartup,
+} from "@/lib/conversation/realtime";
 import type { Conversation } from "@/lib/conversation/state";
 import type { Clip } from "@/lib/conversation/state";
 import {
@@ -39,6 +44,7 @@ export function ConversationStage() {
     [loaded, setLoaded] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
+    [startup, setStartup] = useState<MicrophoneStartup | null>(null),
     [recording, setRecording] = useState(false),
     [connected, setConnected] = useState(false),
     [finishing, setFinishing] = useState(false),
@@ -51,6 +57,7 @@ export function ConversationStage() {
     [review, setReview] = useState(false);
   const focused = useRef(false);
   const current = useRef(c),
+    starting = useRef<AbortController | null>(null),
     stop = useRef<(() => void) | null>(null),
     mounted = useRef(true);
   current.current = c;
@@ -73,7 +80,11 @@ export function ConversationStage() {
     }
     return next as Conversation;
   }
-  async function action(action: string, extra: object = {}) {
+  async function action(
+    action: string,
+    extra: object = {},
+    signal?: AbortSignal,
+  ) {
     const saved = current.current;
     if (!saved) return false;
     setBusy(true);
@@ -85,12 +96,15 @@ export function ConversationStage() {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ action, revision: saved.revision, ...extra }),
+          signal,
         }),
       );
+      signal?.throwIfAborted();
       setC(next);
       current.current = next;
       return true;
     } catch (e) {
+      if (signal) throw e;
       setError((e as Error).message);
       void refresh(saved.id).catch(() => {});
       return false;
@@ -113,6 +127,7 @@ export function ConversationStage() {
     else setLoaded(true);
     const hidden = () => {
       if (document.hidden) {
+        starting.current?.abort();
         stop.current?.();
         stop.current = null;
         setRecording(false);
@@ -121,6 +136,7 @@ export function ConversationStage() {
     document.addEventListener("visibilitychange", hidden);
     return () => {
       mounted.current = false;
+      starting.current?.abort();
       stop.current?.();
       document.removeEventListener("visibilitychange", hidden);
     };
@@ -164,79 +180,104 @@ export function ConversationStage() {
       }}
     />
   );
-  async function create() {
-    setBusy(true);
-    try {
-      const next = await json(
-        await fetch("/api/conversations", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            surveyId: survey,
-          }),
-        }),
-      );
-      localStorage.setItem("conversation-id", next.id);
-      setC(next);
-      current.current = next;
-      return true;
-    } catch (e) {
-      setError((e as Error).message);
-      return false;
-    } finally {
-      setBusy(false);
-    }
+  async function create(signal: AbortSignal) {
+    const next = await json(
+      await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ surveyId: survey }),
+        signal,
+      }),
+    );
+    signal.throwIfAborted();
+    localStorage.setItem("conversation-id", next.id);
+    setC(next);
+    current.current = next;
+    return next as Conversation;
   }
   async function record() {
-    if (!current.current && !(await create())) return;
-    if (!current.current) return;
+    if (starting.current) return;
+    const request = new AbortController();
+    starting.current = request;
     setError("");
     setBusy(true);
     try {
-      if (current.current.state !== "ready" && !(await action("resume")))
-        return;
-      setReview(false);
-      setBusy(true);
-      const cleanup = await startRealtime(current.current.id, (event) => {
-        if (!mounted.current) return;
-        if (event.language_code || event.language)
-          setDetected(String(event.language_code ?? event.language));
-        if (event.event === "transcript.partial")
-          setPartial(String(event.text ?? ""));
-        if (event.event === "transcript.final") {
-          setPartial("");
-          if (event.segment) {
-            const segment = event.segment as Clip;
-            setIncoming((previous) => transcriptClips(previous, [segment]));
+      const cleanup = await startRealtime(
+        async (signal) => {
+          const session = current.current ?? (await create(signal));
+          if (session.state !== "ready") await action("resume", {}, signal);
+          return session.id;
+        },
+        (event) => {
+          if (!mounted.current) return;
+          if (event.language_code || event.language)
+            setDetected(String(event.language_code ?? event.language));
+          if (event.event === "transcript.partial")
+            setPartial(String(event.text ?? ""));
+          if (event.event === "transcript.final") {
+            setPartial("");
+            if (event.segment) {
+              const segment = event.segment as Clip;
+              setIncoming((previous) => transcriptClips(previous, [segment]));
+            }
           }
-        }
-        if (event.event === "draft.updated" && current.current)
-          void refresh(current.current.id);
-        if (event.event === "error") {
-          setError(String(event.message));
-          stop.current?.();
-          setRecording(false);
-        }
-        if (event.event === "session.end" || event.event === "stream.closed") {
-          setConnected(false);
-          setRecording(false);
-          if (current.current) void refresh(current.current.id);
-        }
-      });
-      if (!mounted.current) {
+          if (event.event === "draft.updated" && current.current)
+            void refresh(current.current.id);
+          if (event.event === "error") {
+            setError(String(event.message));
+            stop.current?.();
+            setRecording(false);
+          }
+          if (
+            event.event === "session.end" ||
+            event.event === "stream.closed"
+          ) {
+            setConnected(false);
+            setRecording(false);
+            if (current.current) void refresh(current.current.id);
+          }
+        },
+        { signal: request.signal, onStartup: setStartup },
+      );
+      if (!mounted.current || request.signal.aborted) {
         cleanup();
         return;
       }
       stop.current = cleanup;
+      setReview(false);
       setConnected(true);
       setRecording(true);
     } catch (e) {
-      setError((e as Error).message);
-      setConnected(false);
+      if (mounted.current && !request.signal.aborted) {
+        setError((e as Error).message);
+        setConnected(false);
+      }
     } finally {
-      setBusy(false);
+      starting.current = null;
+      if (mounted.current) {
+        setStartup(null);
+        setBusy(false);
+      }
     }
   }
+  const startupMessage =
+    startup &&
+    {
+      permission: say(
+        "Allow microphone access in your browser",
+        "ब्राउज़र में माइक्रोफ़ोन की अनुमति दें",
+      ),
+      audio: say("Starting microphone…", "माइक्रोफ़ोन शुरू हो रहा है…"),
+      connection: say(
+        "Connecting to live transcription…",
+        "लाइव ट्रांसक्रिप्शन से जुड़ रहे हैं…",
+      ),
+    }[startup];
+  const cancelStartup = (
+    <button className="btn secondary" onClick={() => starting.current?.abort()}>
+      {say("Cancel", "रद्द करें")}
+    </button>
+  );
   function pause() {
     stop.current?.();
     stop.current = null;
@@ -393,19 +434,38 @@ export function ConversationStage() {
           <h1>
             {finishing
               ? say("Saving the last words…", "आखिरी बातें सुरक्षित हो रही हैं…")
-              : say(
-                  "Preparing your interview form…",
-                  "आपका फ़ॉर्म तैयार हो रहा है…",
-                )}
+              : stage === "queued"
+                ? say("Draft preparation queued", "मसौदा तैयार होने की कतार में है")
+                : say(
+                    "Preparing your interview form…",
+                    "आपका फ़ॉर्म तैयार हो रहा है…",
+                  )}
           </h1>
           <p role="status">
-            {say(
-              "Matching the completed conversation to the survey, checking data types and finding missing details.",
-              "बातचीत से जवाब मिलाए जा रहे हैं और बाकी जानकारी जाँची जा रही है।",
-            )}
+            {!finishing && stage === "queued"
+              ? say(
+                  "Your transcript is saved. You can wait for the worker to prepare the draft or enter the answers manually.",
+                  "आपका ट्रांसक्रिप्ट सुरक्षित है। आप मसौदा तैयार होने का इंतज़ार कर सकते हैं या जवाब खुद भर सकते हैं।",
+                )
+              : say(
+                  "Matching the completed conversation to the survey, checking data types and finding missing details.",
+                  "बातचीत से जवाब मिलाए जा रहे हैं और बाकी जानकारी जाँची जा रही है।",
+                )}
           </p>
-          <progress aria-label="Preparing structured draft" />
-          <details>
+          {(finishing || stage === "processing") && (
+            <progress aria-label="Preparing structured draft" />
+          )}
+          {!finishing && stage === "queued" && (
+            <button
+              className="btn secondary"
+              disabled={busy}
+              onClick={() => void action("manualDraft")}
+            >
+              {say("Enter answers manually", "जवाब खुद भरें")}
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <details open={!finishing && stage === "queued"}>
             <summary>View saved transcript</summary>
             {transcript}
           </details>
@@ -466,7 +526,8 @@ export function ConversationStage() {
             <p className="voice-stage-status" role="status">
               {recording
                 ? say("Listening to your conversation", "आपकी बातचीत सुन रहे हैं")
-                : say("Ready when you are", "जब आप तैयार हों")}
+                : (startupMessage ??
+                  say("Ready when you are", "जब आप तैयार हों"))}
             </p>
             <h1>
               {say("Talk naturally. We’ll listen.", "सहज बातचीत करें। हम सुनेंगे।")}
@@ -509,6 +570,8 @@ export function ConversationStage() {
                   <Pause size={20} />
                   Pause
                 </button>
+              ) : startup ? (
+                cancelStartup
               ) : (
                 <button
                   className="voice-main-control"
@@ -522,7 +585,7 @@ export function ConversationStage() {
               )}
               <button
                 className="btn primary"
-                disabled={busy || (!captured && !recording)}
+                disabled={busy || !!startup || (!captured && !recording)}
                 onClick={finish}
               >
                 <Check size={24} />
@@ -533,14 +596,14 @@ export function ConversationStage() {
               <summary>Recording interrupted?</summary>
               <button
                 className="btn secondary"
-                disabled={connected || busy}
+                disabled={connected || busy || !!startup}
                 onClick={recover}
               >
                 Recover saved audio
               </button>
               <button
                 className="btn text-btn"
-                disabled={connected || busy}
+                disabled={connected || busy || !!startup}
                 onClick={() => {
                   if (
                     confirm(
@@ -557,8 +620,38 @@ export function ConversationStage() {
         </div>
       </div>
     );
-  const assumptions = c.analysis?.assumptions ?? [],
-    warnings = c.analysis?.warnings ?? [];
+  const warnings = [...(c.analysis?.warnings ?? [])];
+  const legacyReasons = new Map<string, string>();
+  const assumptions = c.analysis?.assumptions ?? [];
+  if (assumptions.length) {
+    // Older drafts saved the field label and explanation as a single string.
+    const fields = targets(c.session).filter(
+      (target) => answerFor(c.session, target)?.evidence?.source === "sarvam",
+    );
+    for (const note of assumptions) {
+      const matches = fields.flatMap((target) => {
+        const field = fieldFor(c.session, target);
+        const label =
+          field &&
+          Object.values(field.label).find((value) =>
+            note.startsWith(`${value}: `),
+          );
+        return label ? [{ target, reason: note.slice(label.length + 2) }] : [];
+      });
+      if (matches.length === 1)
+        legacyReasons.set(JSON.stringify(matches[0].target), matches[0].reason);
+      else if (matches.length > 1) warnings.push(note);
+    }
+  }
+  const legacyInference = (target: Target) =>
+    legacyReasons.get(JSON.stringify(target));
+  const reviewNotes = warnings.length > 0 && (
+    <ul className="conversation-review-notes">
+      {warnings.map((warning) => (
+        <li key={warning}>{warning}</li>
+      ))}
+    </ul>
+  );
   return (
     <div className="app">
       {header}
@@ -582,22 +675,7 @@ export function ConversationStage() {
             {error}
           </div>
         )}
-        {(assumptions.length > 0 || warnings.length > 0) && (
-          <details className="conversation-assumptions" open>
-            <summary>
-              {say(
-                "Check inferred and missing details",
-                "अनुमान और बाकी जानकारी जाँचें",
-              )}
-            </summary>
-            {assumptions.map((x, i) => (
-              <p key={"a" + i}>Inferred · {x}</p>
-            ))}
-            {warnings.map((x, i) => (
-              <p key={"w" + i}>{x}</p>
-            ))}
-          </details>
-        )}
+        {(review || c.state === "completed") && reviewNotes}
         {pending.length > 0 && (
           <section className="review-issues">
             <h2>Confirm changes to existing answers</h2>
@@ -621,6 +699,12 @@ export function ConversationStage() {
                     : {String(p.value)}
                   </p>
                   <q>{p.evidence.map((e) => e.quote).join(" … ")}</q>
+                  {item.inferenceReason && (
+                    <small className="answer-inference">
+                      <strong>{say("Inferred", "अनुमानित")}</strong>
+                      {item.inferenceReason}
+                    </small>
+                  )}
                   <div className="button-row">
                     <button
                       className="btn secondary"
@@ -647,6 +731,7 @@ export function ConversationStage() {
         {review || c.state === "completed" ? (
           <SurveyReview
             session={c.session}
+            legacyInference={legacyInference}
             confirmed={confirmed}
             onConfirmed={setConfirmed}
             blocked={busy || pending.length > 0}
@@ -691,13 +776,20 @@ export function ConversationStage() {
                   <strong>{problems(c.session).length}</strong>
                   <span>{say("need attention", "पर ध्यान दें")}</span>
                 </div>
-                <button
-                  className="btn secondary"
-                  disabled={busy}
-                  onClick={record}
-                >
-                  <Mic size={18} /> {say("Record more", "और रिकॉर्ड करें")}
-                </button>
+                {startup ? (
+                  <>
+                    <p role="status">{startupMessage}</p>
+                    {cancelStartup}
+                  </>
+                ) : (
+                  <button
+                    className="btn secondary"
+                    disabled={busy}
+                    onClick={record}
+                  >
+                    <Mic size={18} /> {say("Record more", "और रिकॉर्ड करें")}
+                  </button>
+                )}
               </div>
             </div>
             <div className="conversation-draft-layout">
@@ -714,6 +806,7 @@ export function ConversationStage() {
                     "फ़ील्ड पर जाने के लिए जानकारी चुनें।",
                   )}
                 </p>
+                {reviewNotes}
                 {problems(c.session)
                   .filter((issue) => issue.target)
                   .slice(0, 8)
@@ -742,6 +835,7 @@ export function ConversationStage() {
               <div className="conversation-draft-form" inert={busy}>
                 <TraditionalForm
                   session={c.session}
+                  legacyInference={legacyInference}
                   draftSaved
                   onCommit={commit}
                   onAdd={(groupId) => {

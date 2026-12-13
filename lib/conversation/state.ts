@@ -17,6 +17,7 @@ export type Clip = {
     id: string;
     proposal: ConversationProposal;
     status: "pending" | "accepted" | "rejected";
+    inferenceReason?: string;
   }[];
 };
 export type Conversation = {

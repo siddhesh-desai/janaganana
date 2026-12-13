@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
 import { populationSurvey } from "../lib/survey/census";
 import { createSession, answerFor } from "../lib/engine/session";
-import { interviewOutputSchema } from "../lib/server/providers/interview";
+import {
+  extractInterview,
+  interviewOutputSchema,
+} from "../lib/server/providers/interview";
 import { populateInterview } from "../lib/conversation/populate-interview";
 import type { Conversation } from "../lib/conversation/state";
 function fixture() {
@@ -98,7 +101,43 @@ it("populates multiple people and typed ages from one completed interview", () =
   expect(people.map((p) => p.answers.pe1.value)).toEqual(["Meera", "Aarav"]);
   expect(people[0].answers.pe4Age.value).toBe(38);
   expect(people[0].answers.pe4.value).toBeNull();
-  expect(c.analysis?.assumptions.length).toBeGreaterThan(0);
+  expect(
+    answerFor(c.session, { fieldId: "memberCount" })?.evidence?.inferenceReason,
+  ).toContain("complete household roster");
+});
+it("sends types and field-specific instructions to Gemini for household and member answers", async () => {
+  const { output, group } = fixture();
+  const mobile = group.fields.find((field) => field.format === "mobile")!;
+  const select = group.fields.find((field) => field.type === "select")!;
+  const fetcher: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    const outputProperties =
+      body.generationConfig.responseJsonSchema.properties;
+    const household = outputProperties.household.properties;
+    const member =
+      outputProperties.groups.properties[group.id].items.properties.answers
+        .properties;
+    expect(household.memberCount.anyOf).toContainEqual({ type: "integer" });
+    expect(member.pe4Age.description).toContain("JSON integer");
+    expect(member.pe4.description).toContain("YYYY-MM-DD");
+    expect(member[mobile.id].type).toEqual(["string", "null"]);
+    expect(member[mobile.id].description).toContain("preserve leading zeroes");
+    expect(member[select.id].anyOf).toContainEqual({
+      type: "string",
+      enum: select.options.map((option) => option.value),
+    });
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }],
+    });
+  };
+  await expect(
+    extractInterview({
+      survey: populationSurvey,
+      transcript: [],
+      context: {},
+      fetcher,
+    }),
+  ).resolves.toMatchObject({ language: "en-IN" });
 });
 it("leaves the total count missing when the roster is partial", () => {
   const { c, output, group } = fixture();

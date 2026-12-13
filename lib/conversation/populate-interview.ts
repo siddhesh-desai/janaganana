@@ -20,8 +20,7 @@ export function populateInterview(
     (clip) => clipIds.includes(clip.id) && clip.status !== "excluded",
   );
   const transcript = sources.map((clip) => clip.transcript ?? "").join("\n");
-  const warnings: string[] = [],
-    assumptions: string[] = [];
+  const warnings: string[] = [];
   const generated: Clip = {
     id: randomUUID(),
     hash: "structured-draft",
@@ -85,10 +84,6 @@ export function populateInterview(
       );
       return;
     }
-    if (ev.inferred)
-      assumptions.push(
-        `${fieldFor(c.session, target)?.label[output.language] ?? target.fieldId}: ${ev.reason ?? "Inferred from interview; verify before submission"}`,
-      );
     if (isQuestionSkipped(c.session, target)) return;
     const current = answerFor(c.session, target);
     if (current?.state === "captured" && current.value === value) return;
@@ -98,6 +93,10 @@ export function populateInterview(
       state: "captured" as const,
       correction: false,
       quote,
+      inferenceReason: ev.inferred
+        ? ev.reason?.trim() ||
+          "Inferred from the interview. Verify before submitting."
+        : undefined,
     };
     const result = applyTurn(c.session, {
       id: randomUUID(),
@@ -114,6 +113,7 @@ export function populateInterview(
       generated.proposals.push({
         id: randomUUID(),
         status: "pending",
+        inferenceReason: patch.inferenceReason,
         proposal: {
           fieldId: target.fieldId,
           target: target.groupId
@@ -225,7 +225,7 @@ export function populateInterview(
     status: "done",
     clipIds,
     warnings: [...new Set(warnings)],
-    assumptions: [...new Set(assumptions)],
+    assumptions: [],
   };
   c.audit.push({
     at: Date.now(),

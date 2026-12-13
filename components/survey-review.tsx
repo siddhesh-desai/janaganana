@@ -32,6 +32,7 @@ export function SurveyReview({
   onDownload,
   renderField,
   recordName,
+  legacyInference,
   blocked = false,
 }: {
   session: Session;
@@ -45,6 +46,7 @@ export function SurveyReview({
   onDownload: (format: "json" | "csv") => void;
   renderField?: (f: FieldDefinition, t: Target) => ReactNode;
   recordName?: (group: string, record: string) => string;
+  legacyInference?: (target: Target) => string | undefined;
   blocked?: boolean;
 }) {
   const c = copy(session.locale),
@@ -55,6 +57,8 @@ export function SurveyReview({
     ((field: FieldDefinition, target: Target) => {
       if (isQuestionSkipped(session, target)) return null;
       const answer = answerFor(session, target)!;
+      const inferenceReason =
+        answer.evidence?.inferenceReason ?? legacyInference?.(target);
       return (
         <div
           className={`answer-row ${answer.state === "missing" ? "unanswered" : "answered"}`}
@@ -65,6 +69,14 @@ export function SurveyReview({
               {tr(field.label, session.locale)}
             </span>
             <strong>{displayValue(field, answer, session.locale)}</strong>
+            {inferenceReason && (
+              <small className="answer-inference">
+                <strong>
+                  {session.locale === "hi-IN" ? "अनुमानित" : "Inferred"}
+                </strong>
+                {inferenceReason}
+              </small>
+            )}
             {answer.evidence && <small>{answer.evidence.quote}</small>}
           </div>
           {!session.completed && (

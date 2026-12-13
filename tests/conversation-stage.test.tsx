@@ -14,6 +14,7 @@ import { ConversationStage } from "../components/conversation-stage";
 import { ConversationPoints } from "../components/conversation-points";
 import { ConversationTranscript } from "../components/conversation-transcript";
 import { ModePreview } from "../components/landing-interactions";
+import { startRealtime } from "../lib/conversation/realtime";
 import { createSession } from "../lib/engine/session";
 import { houselistingSurvey, populationSurvey } from "../lib/survey/census";
 import type { Conversation } from "../lib/conversation/state";
@@ -22,7 +23,8 @@ const mic = vi.hoisted(() => ({
   stop: vi.fn(),
 }));
 vi.mock("../lib/conversation/realtime", () => ({
-  startRealtime: vi.fn(async (_id, event) => {
+  startRealtime: vi.fn(async (getId, event) => {
+    await getId(new AbortController().signal);
     mic.event = event;
     return mic.stop;
   }),
@@ -56,7 +58,7 @@ beforeEach(() => {
       if (init?.method === "POST") {
         const body = JSON.parse(init.body as string);
         mutations.push(body.action);
-        if (body.action === "finish") {
+        if (body.action === "finish" || body.action === "manualDraft") {
           c.state = "finalizing";
           c.analysis = {
             status: "done",
@@ -76,6 +78,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("shows browser permission progress and lets the user cancel and retry", async () => {
+  vi.mocked(startRealtime).mockImplementationOnce(
+    async (_getId, _event, options) => {
+      options?.onStartup?.("permission");
+      return new Promise((_, reject) => {
+        options?.signal?.addEventListener(
+          "abort",
+          () => reject(options.signal?.reason),
+          { once: true },
+        );
+      });
+    },
+  );
+  render(<ConversationStage />);
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Start conversation microphone",
+    }),
+  );
+  expect(
+    await screen.findByText("Allow microphone access in your browser"),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Start conversation microphone",
+    }),
+  );
+  await screen.findByText("Listening to your conversation");
+});
+
 it("opens guidance during recording, retains new speech alongside saved text, completes and restores the transcript", async () => {
   const view = render(<ConversationStage />);
   await screen.findByRole("button", { name: "Start conversation microphone" });
@@ -83,6 +116,16 @@ it("opens guidance during recording, retains new speech alongside saved text, co
     screen.getByRole("button", { name: "Start conversation microphone" }),
   );
   await screen.findByText("Listening to your conversation");
+  await act(async () => {
+    mic.event?.({ event: "transcript.partial", text: "We live in" });
+  });
+  const livePanel = document.querySelector(
+    ".conversation-transcript-body",
+  ) as HTMLElement;
+  expect(livePanel.textContent).toContain("We live in");
+  expect(livePanel.textContent).not.toContain(
+    "Your conversation will appear here",
+  );
   fireEvent.click(screen.getByText("Points to cover in conversation"));
   fireEvent.click(screen.getByText("Points to cover in conversation"));
   expect(
@@ -124,6 +167,7 @@ it("opens guidance during recording, retains new speech alongside saved text, co
   const panel = screen.getByRole("region", { name: "Conversation transcript" });
   expect(within(panel).getByText("There are four of us.")).toBeTruthy();
   expect(within(panel).getByText("Translating…")).toBeTruthy();
+  expect(livePanel.textContent).toContain("हम किराए पर रहते हैं।");
   c.clips.push({
     ...next,
     translation: {
@@ -152,6 +196,68 @@ it("opens guidance during recording, retains new speech alongside saved text, co
   await screen.findByText("Let’s fill in the gaps");
   expect(screen.getByText("There are four of us.")).toBeTruthy();
   expect(screen.getByText("We live in a rented house.")).toBeTruthy();
+});
+
+it("shows the saved transcript and a manual entry option while draft extraction is queued", async () => {
+  c.state = "finalizing";
+  c.analysis = {
+    status: "queued",
+    clipIds: ["one"],
+    warnings: [],
+    assumptions: [],
+  };
+  c.clips.push({
+    id: "one",
+    hash: "stream",
+    status: "done",
+    transcript: "Four people live here.",
+    proposals: [],
+    translation: { locale: "en-IN", status: "pending" },
+  });
+  render(<ConversationStage />);
+  await screen.findByRole("heading", { name: "Draft preparation queued" });
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(
+    document.querySelector(".conversation-transcript-body")?.textContent,
+  ).toContain("Four people live here.");
+  expect(mutations).toEqual([]);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Enter answers manually" }),
+  );
+  await screen.findByText("Let’s fill in the gaps");
+  expect(mutations).toEqual(["manualDraft"]);
+});
+
+it("puts a saved inference beside its form answer and hides the Wispr guide in conversation drafts", async () => {
+  const floor = houselistingSurvey.fields.find((field) =>
+    field.label["en-IN"].includes("material of floor"),
+  )!;
+  const reason = "Marble maps to Other.";
+  c.state = "finalizing";
+  c.analysis = {
+    status: "done",
+    clipIds: [],
+    warnings: [],
+    assumptions: [`${floor.label["en-IN"]}: ${reason}`],
+  };
+  c.session.data.answers[floor.id] = {
+    state: "captured",
+    value: floor.options.at(-1)!.value,
+    evidence: {
+      quote: "It has a marble floor.",
+      source: "sarvam",
+      turnId: "floor",
+    },
+  };
+  render(<ConversationStage />);
+  const answer = await screen.findByRole("combobox", {
+    name: /material of floor/i,
+  });
+  const note = document.getElementById(`${answer.id}-inference`);
+  expect(answer.getAttribute("aria-describedby")).toContain(note?.id);
+  expect(note?.textContent).toContain(reason);
+  expect(screen.queryByText("Check inferred and missing details")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Get Flow" })).toBeNull();
 });
 
 it("uses pinned questions and answer options for each survey, including repeatable member points", () => {
@@ -200,7 +306,11 @@ it("shows translation failure and retry while keeping the original text availabl
   );
   expect(retry).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByText("मूल ट्रांसक्रिप्ट देखें"));
-  expect(screen.getByText("Name is Meera. Age is 38.")).toBeTruthy();
+  expect(
+    within(
+      document.querySelector(".conversation-original") as HTMLElement,
+    ).getByText("Name is Meera. Age is 38."),
+  ).toBeTruthy();
 });
 
 it("shows all four landing preview modes in order and retains the form preview", async () => {
