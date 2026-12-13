@@ -6,9 +6,8 @@ import {
 } from "@aws-sdk/client-s3";
 import { createHash } from "node:crypto";
 import { query } from "./db";
-let storageClient: S3Client | undefined;
 const client = () =>
-  (storageClient ??= new S3Client({
+  new S3Client({
     endpoint: process.env.AUDIO_STORAGE_ENDPOINT,
     region: process.env.AUDIO_STORAGE_REGION ?? "us-east-1",
     forcePathStyle: true,
@@ -16,7 +15,7 @@ const client = () =>
       accessKeyId: process.env.AUDIO_STORAGE_ACCESS_KEY_ID!,
       secretAccessKey: process.env.AUDIO_STORAGE_SECRET_ACCESS_KEY!,
     },
-  }));
+  });
 const bucket = () => process.env.AUDIO_STORAGE_BUCKET!;
 export async function putAudio(
   id: string,

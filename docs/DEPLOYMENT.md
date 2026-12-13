@@ -47,8 +47,6 @@ The default port is 3000; set `PORT` to use another port. `npm start` uses the N
 
 Use a host that can run the Docker image or a supported Next.js/Node deployment. Terminate HTTPS at the host or a reverse proxy, and preserve all page paths. This repository is not configured as a GitHub Pages static export; it includes a server health route and Next.js routing.
 
-The Vercel deployment serves the browser-based survey modes without service credentials. To enable the Conversation Interview beta on the same URL, follow the [Conversation Vercel setup](CONVERSATION.md#deploy-on-vercel).
-
 A URL shared with another device opens that device's draft, not the original respondent's record. There is no response database, sign-in, cloud sync, or official submission integration. Submit record confirms the current browser-local record for export.
 
 Browser microphone use requires a secure context: localhost for local development, HTTPS for a remotely hosted demo. Being on the same Wi-Fi does not make a plain HTTP LAN URL a secure context. TTS uses the device/browser voice list; English and Hindi should be tested on the presentation device. Network requirements for recognition depend on the browser's speech provider.

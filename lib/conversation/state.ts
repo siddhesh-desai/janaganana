@@ -16,7 +16,6 @@ export type Conversation = {
   id: string;
   owner: string;
   streamingUntil?: number;
-  streamingToken?: string;
   analysis?: {
     status: "queued" | "processing" | "done" | "failed";
     clipIds: string[];

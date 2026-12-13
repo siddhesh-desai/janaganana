@@ -9,18 +9,11 @@ export async function finalizeTranscript(
   id: string,
   owner: string,
   text: string,
-  streamingToken?: string,
 ) {
   const clipId = randomUUID();
   const base = await transaction(async () => {
     const c = await load(id, owner);
     if (c.state !== "ready") throw new Error("Capture is closed");
-    if (
-      streamingToken &&
-      (c.streamingToken !== streamingToken ||
-        (c.streamingUntil ?? 0) <= Date.now())
-    )
-      throw new Error("Capture lease expired");
     if (c.clips.length >= 1000) throw new Error("Transcript limit reached");
     c.clips.push({
       id: clipId,

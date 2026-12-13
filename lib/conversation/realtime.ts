@@ -71,7 +71,7 @@ export async function startRealtime(
         ws.close();
         reject(
           new Error(
-            "The streaming server did not connect. Try starting the microphone again.",
+            "Streaming server did not connect. Run npm run dev:conversation.",
           ),
         );
       }, 20000);
@@ -83,7 +83,6 @@ export async function startRealtime(
         }
         if (event.event === "audio.ack")
           void audioBuffer.remove(`${id}/${epoch}/${event.sequence}`);
-        if (event.event === "stream.limit") stop();
         onEvent(event);
       };
       ws.onerror = () => {
@@ -100,10 +99,6 @@ export async function startRealtime(
     });
     let context: AudioContext | undefined;
     try {
-      if (ws.readyState !== WebSocket.OPEN)
-        throw new Error(
-          "The connection closed before the microphone was ready.",
-        );
       context = new AudioContext({ sampleRate: 16000 });
       if (context.sampleRate !== 16000)
         throw new Error("This browser cannot capture at 16 kHz");
