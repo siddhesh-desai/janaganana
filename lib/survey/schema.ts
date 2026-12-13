@@ -24,7 +24,7 @@ export const fieldSchema = z.object({
   question: text,
   type: z.enum(["text", "integer", "select", "date"]),
   allowNotApplicable: z.boolean().default(false),
-  format: z.enum(["mobile", "aadhaar"]).optional(),
+  format: z.enum(["mobile", "aadhaar", "identifier"]).optional(),
   required: z.boolean().default(true),
   allowUnknown: z.boolean().default(false),
   min: z.number().optional(),

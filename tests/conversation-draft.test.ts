@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { createSession, answerFor } from "../lib/engine/session";
-import { censusSurveys } from "../lib/survey/census";
+import { censusSurveys, houselistingSurvey } from "../lib/survey/census";
 import { applySafeDraft } from "../lib/conversation/apply-draft";
 import type { Conversation } from "../lib/conversation/state";
 function fixture() {
@@ -56,6 +56,29 @@ it("fills explicit household count, allocates members and does not repeat the ca
   expect(answerFor(c.session, { fieldId: "memberCount" })?.value).toBe(3);
   expect(Object.values(c.session.data.groups)[0]).toHaveLength(3);
   expect(applySafeDraft(c)).toBe(0);
+});
+it("normalizes spoken identifiers in conversation draft proposals", () => {
+  const c = fixture();
+  c.session = createSession(houselistingSurvey, "en-IN", "conversation");
+  const transcript = "Thirty four";
+  c.clips[0].transcript = transcript;
+  Object.assign(c.clips[0].proposals[0].proposal, {
+    fieldId: "hlo1",
+    value: transcript,
+    evidence: [
+      {
+        segmentId: "clip-0",
+        start: 0,
+        end: transcript.length,
+        quote: transcript,
+      },
+    ],
+  });
+  expect(applySafeDraft(c)).toBe(1);
+  expect(answerFor(c.session, { fieldId: "hlo1" })?.value).toBe("34");
+  expect(answerFor(c.session, { fieldId: "hlo1" })?.evidence?.quote).toBe(
+    transcript,
+  );
 });
 it("holds competing values, member identity and existing-value corrections for review", () => {
   const c = fixture();

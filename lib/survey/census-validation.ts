@@ -310,6 +310,7 @@ function enhanceField(
   const next = { ...field };
   const n = field.officialNumber;
   if (!n) return next;
+  if (housing && [1, 2, 8].includes(n)) next.format = "identifier";
   if ((housing && n === 11) || (!housing && n === 3)) {
     next.label = next.question = housing
       ? t(

@@ -26,9 +26,12 @@ function cell(field: FieldDefinition) {
       break;
     default:
       schema = z.string();
-      instructions = field.format
-        ? `Return ${field.format === "mobile" ? "a 10-digit mobile number" : "a 12-digit Aadhaar number"} as a JSON string and preserve leading zeroes.`
-        : "Return a JSON string and preserve leading zeroes in identifiers.";
+      instructions =
+        field.format === "identifier"
+          ? 'Return a JSON string. Convert spoken number words to digits (for example, "thirty four" to "34"). Preserve leading zeroes, letters and separators in identifiers.'
+          : field.format
+            ? `Return ${field.format === "mobile" ? "a 10-digit mobile number" : "a 12-digit Aadhaar number"} as a JSON string and preserve leading zeroes.`
+            : "Return a JSON string and preserve leading zeroes in identifiers.";
   }
   return schema
     .nullable()

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { interviewModes, type InterviewMode } from "../interview-mode";
-import { isValidDate, notApplicable } from "../survey/input";
+import { isValidDate, notApplicable, parseFieldInput } from "../survey/input";
 import { todayISO } from "../survey/spoken-date";
 import { derivedAge } from "../survey/census-derived";
 import {
@@ -332,6 +332,12 @@ export function applyTurn(
         "Several values were proposed for the same field. Please clarify.",
       ]);
     seen.add(key);
+    if (
+      patch.state === "captured" &&
+      field.format === "identifier" &&
+      typeof patch.value === "string"
+    )
+      patch.value = parseFieldInput(field, patch.value);
     const error = answerError(session, patch.target, patch.value, patch.state);
     if (error)
       return unchanged([`${tr(field.label, session.locale)}: ${error}`]);

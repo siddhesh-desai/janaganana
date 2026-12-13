@@ -155,7 +155,7 @@ function FormField({
             (field.type === "integer" ? "Enter a whole number" : undefined)
           }
           inputMode={
-            field.format
+            field.format === "mobile" || field.format === "aadhaar"
               ? "numeric"
               : field.type === "integer"
                 ? "numeric"

@@ -70,6 +70,13 @@ export function parseFieldInput(
   const value = asciiDigits(input.trim());
   if (field.type === "date") return spokenDate(value) ?? value;
   if (field.type === "select") return choiceInput(field, value) ?? value;
+  if (field.format === "identifier") {
+    // Written identifiers may contain leading zeroes, letters or separators.
+    if (/\d/u.test(value)) return value;
+    const cardinal = spokenInteger(value);
+    if (cardinal !== undefined && cardinal >= 0) return String(cardinal);
+    return spokenDigits(value) ?? value;
+  }
   if (field.type === "integer") {
     let text = cleanSpeech(value)
       .replace(/^(?:actually|correction|correct|सुधार)[,:]?\s+/u, "")

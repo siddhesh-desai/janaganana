@@ -20,6 +20,30 @@ afterEach(() => vi.useRealTimers());
 
 describe("spoken and typed answer normalization", () => {
   it.each([
+    ["Thirty four", "34"],
+    ["Forty five", "45"],
+    ["thirty-four.", "34"],
+    ["one hundred and twenty five", "125"],
+    ["चौंतीस", "34"],
+    ["पैंतालीस", "45"],
+    ["zero", "0"],
+    ["zero three four", "034"],
+    ["034", "034"],
+    ["०३४", "034"],
+    ["12/A", "12/A"],
+    ["12-3", "12-3"],
+    ["B-34", "B-34"],
+    ["two or three", "two or three"],
+    ["Thirty Four Apartments", "Thirty Four Apartments"],
+  ])(
+    "normalizes housing identifiers without losing their structure: %s",
+    (input, expected) => {
+      for (const id of ["hlo1", "hlo2", "hlo8"])
+        expect(parseFieldInput(housingField(id), input)).toBe(expected);
+      expect(parseFieldInput(housingField("hlo10"), input)).toBe(input);
+    },
+  );
+  it.each([
     ["Hindi,Marathi, English", "Hindi, Marathi, English"],
     ["Hindi and Marathi and English.", "Hindi, Marathi, English"],
     ["हिंदी और मराठी तथा अंग्रेज़ी।", "हिंदी, मराठी, अंग्रेज़ी"],
