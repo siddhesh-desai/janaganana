@@ -28,7 +28,7 @@ export async function POST(r: Request) {
     const body = z
       .object({
         surveyId: z.string(),
-        locale: z.enum(["en-IN", "hi-IN"]),
+        locale: z.enum(["en-IN", "hi-IN"]).optional(),
       })
       .parse(await r.json());
     const definition = censusSurveys.find((s) => s.id === body.surveyId);
@@ -47,11 +47,12 @@ export async function POST(r: Request) {
         maxAge: 86400,
       });
     const token = jar.get("conversation-owner")!.value;
-    const session = createSession(definition, body.locale, "conversation");
+    const session = createSession(definition, "en-IN", "conversation");
     const c = {
       id: session.id,
       owner: createHash("sha256").update(token).digest("hex"),
-      transcriptLocale: body.locale,
+      transcriptLocale: "en-IN" as const,
+      languageMode: "auto" as const,
       revision: 0,
       session,
       state: "ready" as const,

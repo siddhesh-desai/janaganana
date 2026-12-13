@@ -23,6 +23,7 @@ export type Conversation = {
   id: string;
   owner: string;
   transcriptLocale?: TranscriptLocale;
+  languageMode?: "auto";
   streamingUntil?: number;
   analysis?: {
     status: "queued" | "processing" | "done" | "failed";

@@ -114,7 +114,8 @@ export function SetupWizard(props: Props) {
       )
       .catch(() => {});
   }, []);
-  const [step, setStep] = useState(0);
+  const [page, setPage] = useState(0);
+  const step = [1, 2, 0][page];
   const heading = useRef<HTMLHeadingElement>(null);
   const say = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
   useEffect(() => {
@@ -169,14 +170,18 @@ export function SetupWizard(props: Props) {
           className={s.progress}
           aria-label={say("Setup progress", "तैयारी की प्रगति")}
         >
-          {steps.map((label, index) => (
+          {[
+            steps[1],
+            steps[2],
+            ...(mode === "conversation" ? [] : [steps[0]]),
+          ].map((label, index) => (
             <li
               key={index}
-              aria-current={step === index ? "step" : undefined}
-              className={index <= step ? s.reached : ""}
+              aria-current={page === index ? "step" : undefined}
+              className={index <= page ? s.reached : ""}
             >
               <span>
-                {index < step ? (
+                {index < page ? (
                   <Check size={13} aria-hidden="true" />
                 ) : (
                   index + 1
@@ -230,6 +235,14 @@ export function SetupWizard(props: Props) {
               </label>
             ))}
           </fieldset>
+        )}
+        {step === 0 && blocked && (
+          <p className={s.availability} role="status">
+            {say(
+              "Voice is unavailable for this browser or language. Go back to choose Assisted voice or Form entry.",
+              "इस ब्राउज़र या भाषा में आवाज़ उपलब्ध नहीं है। वापस जाकर मदद के साथ आवाज़ या फ़ॉर्म भरें चुनें।",
+            )}
+          </p>
         )}
         {step === 1 && (
           <>
@@ -307,15 +320,17 @@ export function SetupWizard(props: Props) {
               <button
                 type="button"
                 className={`${s.continue} ${s.sideStart}`}
-                disabled={blocked}
-                onClick={onStart}
+                disabled={mode === "conversation" && blocked}
+                onClick={() =>
+                  mode === "conversation" ? onStart() : setPage(2)
+                }
               >
-                {mode === "form"
-                  ? say("Start form", "फ़ॉर्म शुरू करें")
-                  : say("Start interview", "साक्षात्कार शुरू करें")}
+                {mode === "conversation"
+                  ? say("Start interview", "साक्षात्कार शुरू करें")
+                  : say("Continue", "आगे बढ़ें")}
               </button>
             </div>
-            {blocked && (
+            {mode === "conversation" && blocked && (
               <p className={s.availability} role="status">
                 {say(
                   mode === "conversation"
@@ -346,11 +361,11 @@ export function SetupWizard(props: Props) {
       </main>
       <footer className={s.footer}>
         <div className={s.footerRow}>
-          {step > 0 ? (
+          {page > 0 ? (
             <button
               type="button"
               className={s.back}
-              onClick={() => setStep(step - 1)}
+              onClick={() => setPage(page - 1)}
             >
               <ChevronLeft size={18} />
               {say("Back", "वापस")}
@@ -362,15 +377,20 @@ export function SetupWizard(props: Props) {
             </Link>
           )}
           <span className={s.selectionSummary}>
-            {steps[step]} · {step + 1} / 3
+            {steps[step]} · {page + 1} / {mode === "conversation" ? 2 : 3}
           </span>
-          {step < 2 && (
+          {page !== 1 && (
             <button
               type="button"
               className={s.continue}
-              onClick={() => setStep(step + 1)}
+              disabled={page === 2 && blocked}
+              onClick={() => (page === 0 ? setPage(1) : onStart())}
             >
-              {say("Continue", "आगे बढ़ें")}
+              {page === 0
+                ? say("Continue", "आगे बढ़ें")
+                : mode === "form"
+                  ? say("Start form", "फ़ॉर्म शुरू करें")
+                  : say("Start interview", "साक्षात्कार शुरू करें")}
             </button>
           )}
         </div>

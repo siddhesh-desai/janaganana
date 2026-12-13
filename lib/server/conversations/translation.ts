@@ -2,6 +2,7 @@ import type { Clip, Conversation } from "../../conversation/state";
 import {
   transcriptClips,
   transcriptLocale,
+  majorityLocale,
 } from "../../conversation/transcript";
 import { translateTranscript } from "../providers/translation";
 import { enqueue } from "./jobs";
@@ -9,8 +10,12 @@ import { query } from "./db";
 import { load, save, transaction } from "./store";
 
 export async function queueTranslations(c: Conversation, retry = false) {
-  const locale = transcriptLocale(c);
+  const locale =
+    c.languageMode === "auto"
+      ? majorityLocale(c.clips, transcriptLocale(c))
+      : transcriptLocale(c);
   c.transcriptLocale = locale;
+  if (c.languageMode === "auto") c.session.locale = locale;
   for (const clip of transcriptClips(c.clips)) {
     if (
       clip.translation?.locale === locale &&
@@ -26,7 +31,7 @@ export async function queueTranslations(c: Conversation, retry = false) {
         clipId: clip.id,
       });
       await query(
-        "UPDATE conversation_jobs SET status='ready',attempts=0,available_at=now() WHERE unique_key=$1 AND status='failed'",
+        "UPDATE conversation_jobs SET status='ready',attempts=0,available_at=now() WHERE unique_key=$1 AND status IN ('failed','done')",
         [key],
       );
     }

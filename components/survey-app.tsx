@@ -426,7 +426,7 @@ function LocalSurveyApp({
   const start = () => {
     if (mode === "conversation") {
       window.location.assign(
-        `/interview/conversation?survey=${encodeURIComponent(definition.id)}&locale=${locale}`,
+        `/interview/conversation?survey=${encodeURIComponent(definition.id)}`,
       );
       return;
     }

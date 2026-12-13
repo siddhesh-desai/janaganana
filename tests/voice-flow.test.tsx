@@ -237,7 +237,6 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
     });
     expect(screen.getByText(/Microphone access was denied/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("radio", { name: /Form entry/ })).toBeTruthy();
   });
   it("releases microphone tracks when permission resolves after leaving the page", async () => {
@@ -260,7 +259,6 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
   it("offers both Census phases and starts the selected official questionnaire", () => {
     localStorage.clear();
     render(<SurveyApp />);
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const surveys = screen.getByRole("group", {
       name: "Select a Janaganana survey",
     });
@@ -275,11 +273,12 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
     expect(screen.getByText("View 38 notified survey items")).toBeTruthy();
     expect(screen.getByText("Availability of Driving License")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    if (screen.queryByRole("button", { name: "Continue" })) {
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    if (!screen.queryByRole("radio", { name: /Form entry/ })) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
     fireEvent.click(screen.getByRole("radio", { name: /Form entry/ }));
+    if (screen.queryByRole("button", { name: "Continue" }))
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Start form" }));
     const count = screen.getByRole("spinbutton", { name: "Household size" });
     fireEvent.change(count, { target: { value: "2" } });
@@ -312,9 +311,10 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
     render(<SurveyApp />);
     if (screen.queryByRole("button", { name: "Continue" })) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
     fireEvent.click(screen.getByRole("radio", { name: /Form entry/ }));
+    if (screen.queryByRole("button", { name: "Continue" }))
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Start form" }));
     expect(
       screen.getByRole("textbox", { name: /1. Building number/ }),
@@ -342,9 +342,10 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
     render(<SurveyApp />);
     if (screen.queryByRole("button", { name: "Continue" })) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
     fireEvent.click(screen.getByRole("radio", { name: /Form entry/ }));
+    if (screen.queryByRole("button", { name: "Continue" }))
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Start form" }));
     fireEvent.change(
       screen.getByRole("combobox", { name: /6. Ascertain use/ }),
@@ -669,9 +670,10 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
     render(<SurveyApp definition={householdSurvey} />);
     if (screen.queryByRole("button", { name: "Continue" })) {
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     }
     fireEvent.click(screen.getByRole("radio", { name: /Form entry/ }));
+    if (screen.queryByRole("button", { name: "Continue" }))
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Start form" }));
     expect(window.location.pathname).toBe("/interview/form");
     const size = screen.getByRole("spinbutton", { name: "Household size" });
@@ -820,9 +822,7 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
     render(<SurveyApp definition={householdSurvey} />);
     expect(screen.queryByRole("radio", { name: /Marathi/ })).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(
-      (screen.getByRole("radio", { name: /हिंदी/ }) as HTMLInputElement).checked,
-    ).toBe(true);
+    expect(document.documentElement.lang).toBe("hi-IN");
     fireEvent.click(screen.getByRole("button", { name: /साक्षात्कार जारी रखें/ }));
     expect(
       (

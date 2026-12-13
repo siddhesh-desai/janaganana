@@ -173,7 +173,6 @@ export function ConversationStage() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             surveyId: survey,
-            locale,
           }),
         }),
       );
@@ -428,7 +427,11 @@ export function ConversationStage() {
             {detected !== "Auto" && `(${detected})`}
             {" · "}
             {say("Transcript", "ट्रांसक्रिप्ट")} ·{" "}
-            {outputLocale === "hi-IN" ? "हिन्दी" : "English"}
+            {!clips.length && (!c || c.languageMode === "auto")
+              ? say("Detecting…", "पहचान जारी…")
+              : outputLocale === "hi-IN"
+                ? "हिन्दी"
+                : "English"}
           </span>
           <Link className="voice-exit" href="/setup">
             Exit
