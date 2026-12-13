@@ -1,6 +1,22 @@
 export type LandingLocale = "en" | "hi";
 
 const hindi: Record<string, string> = {
+  "Conversation Interview": "बातचीत से इंटरव्यू",
+  "Talk naturally. We’ll listen.": "सहज बातचीत करें। हम सुनेंगे।",
+  "Cover the survey points in a shared conversation. Read the transcript in your selected language, then review the prepared form.":
+    "साथ बातचीत करके सर्वेक्षण की जानकारी बताएँ। चुनी हुई भाषा में ट्रांसक्रिप्ट पढ़ें और तैयार फ़ॉर्म जाँचें।",
+  "Survey points beside the microphone": "माइक्रोफ़ोन के पास सर्वेक्षण की बातें",
+  "Transcript in English or Hindi": "अंग्रेज़ी या हिन्दी में ट्रांसक्रिप्ट",
+  "Review the prepared form": "तैयार फ़ॉर्म जाँचें",
+  "Tell me about your household.": "अपने परिवार के बारे में बताएँ।",
+  "There are four of us. We live in a rented house.":
+    "हम चार लोग हैं। हम किराए के मकान में रहते हैं।",
+  "Conversation captured · Review before submitting":
+    "बातचीत दर्ज · जमा करने से पहले जाँचें",
+  "Talk together. Read the transcript and review the prepared form.":
+    "साथ बातचीत करें। ट्रांसक्रिप्ट पढ़ें और तैयार फ़ॉर्म जाँचें।",
+  "Talk together": "साथ बातचीत करें",
+  "Read transcript": "ट्रांसक्रिप्ट पढ़ें",
   "Skip to content": "मुख्य सामग्री पर जाएँ",
   "Janaganana home": "जनगणना का मुख्य पृष्ठ",
   "Main navigation": "मुख्य नेविगेशन",

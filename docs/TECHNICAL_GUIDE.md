@@ -2,6 +2,8 @@
 
 Implementation details, browser behavior, architecture, and current limitations. For startup and the judge walkthrough, see the [README](../README.md).
 
+For the server-backed Conversation Interview mode, survey guidance, selected-language translation, durable audio and worker setup, see [Conversation Interview](CONVERSATION.md). The browser-local storage and bounded parser descriptions below apply to Self voice, Assisted voice and Form entry.
+
 > The five-field household examples below describe the original engine fixture, not the current setup catalog. Setup now offers Houselisting and Housing Census and Population Enumeration. Use the [demo guide](DEMO.md) for the current interface.
 
 ## Pages and browser navigation

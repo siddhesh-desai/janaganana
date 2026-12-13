@@ -8,6 +8,7 @@ import { load } from "../lib/server/conversations/store";
 import { query } from "../lib/server/conversations/db";
 import { readAudio, deleteAudio } from "../lib/server/conversations/storage";
 import { WebSocket } from "ws";
+import { translateClip } from "../lib/server/conversations/translation";
 async function recover(id: string, owner: string, epoch: string) {
   const rows = (
     await query(
@@ -116,7 +117,13 @@ async function main() {
       ).catch(() => {});
     }, 30000);
     try {
-      if (job.kind === "extract-interview")
+      if (job.kind === "translate")
+        await translateClip(
+          job.conversation_id,
+          job.payload.owner,
+          job.payload.clipId,
+        );
+      else if (job.kind === "extract-interview")
         await extractWholeInterview(
           job.conversation_id,
           job.payload.owner,

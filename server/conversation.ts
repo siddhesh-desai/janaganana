@@ -173,9 +173,20 @@ async function main() {
               typeof event.text === "string" &&
               event.text.trim()
             ) {
-              send(event);
               queue = queue
-                .then(() => finalizeTranscript(id, owner, event.text))
+                .then(() =>
+                  finalizeTranscript(
+                    id,
+                    owner,
+                    event.text,
+                    typeof (event.language_code ?? event.language) === "string"
+                      ? (event.language_code ?? event.language)
+                      : undefined,
+                  ),
+                )
+                .then((saved) =>
+                  send({ ...event, segment: saved.clips.at(-1) }),
+                )
                 .then(() => send({ event: "draft.updated" }))
                 .catch(() =>
                   send({

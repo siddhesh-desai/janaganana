@@ -55,6 +55,11 @@ it("shows one question at a time, retains choices on Back, and starts with the s
   ).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "आगे बढ़ें" }));
   expect(
+    screen
+      .getAllByRole("radio")
+      .map((radio) => (radio as HTMLInputElement).value),
+  ).toEqual(["conversation", "self", "assisted", "form"]);
+  expect(
     (
       screen.getByRole("button", {
         name: "साक्षात्कार शुरू करें",

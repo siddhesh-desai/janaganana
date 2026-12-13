@@ -11,6 +11,7 @@ export function pool() {
   return (globalDB.conversationPool ??= new Pool({
     connectionString: process.env.DATABASE_URL,
     max: 8,
+    connectionTimeoutMillis: 5000,
   }));
 }
 export function query(sql: string, values: unknown[] = []) {

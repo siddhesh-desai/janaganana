@@ -26,6 +26,13 @@ import { exportJSON, exportCSV } from "@/lib/engine/export";
 import { audioBuffer } from "@/lib/conversation/local-buffer";
 import { startRealtime } from "@/lib/conversation/realtime";
 import type { Conversation } from "@/lib/conversation/state";
+import type { Clip } from "@/lib/conversation/state";
+import {
+  transcriptClips,
+  transcriptLocale,
+} from "@/lib/conversation/transcript";
+import { ConversationPoints } from "./conversation-points";
+import { ConversationTranscript } from "./conversation-transcript";
 import "./conversation-stage.css";
 export function ConversationStage() {
   const [c, setC] = useState<Conversation | null>(null),
@@ -36,7 +43,7 @@ export function ConversationStage() {
     [connected, setConnected] = useState(false),
     [finishing, setFinishing] = useState(false),
     [partial, setPartial] = useState(""),
-    [live, setLive] = useState(""),
+    [incoming, setIncoming] = useState<Clip[]>([]),
     [detected, setDetected] = useState("Auto"),
     [survey, setSurvey] = useState(censusSurveys[0].id),
     [locale, setLocale] = useState<"en-IN" | "hi-IN">("en-IN"),
@@ -57,7 +64,10 @@ export function ConversationStage() {
   }
   async function refresh(id: string) {
     const next = await json(await fetch(base(id)));
-    if (mounted.current) {
+    if (
+      mounted.current &&
+      (!current.current || next.revision >= current.current.revision)
+    ) {
       setC(next);
       current.current = next;
     }
@@ -68,7 +78,7 @@ export function ConversationStage() {
     if (!saved) return false;
     setBusy(true);
     setError("");
-    setConfirmed(false);
+    if (action !== "retryTranslation") setConfirmed(false);
     try {
       const next = await json(
         await fetch(base(saved.id), {
@@ -82,6 +92,7 @@ export function ConversationStage() {
       return true;
     } catch (e) {
       setError((e as Error).message);
+      void refresh(saved.id).catch(() => {});
       return false;
     } finally {
       setBusy(false);
@@ -139,11 +150,20 @@ export function ConversationStage() {
   }, [c?.id, c?.analysis?.status]);
   const stage = c?.analysis?.status;
   const processing = stage === "queued" || stage === "processing";
-  const captured = (c?.clips ?? [])
-    .filter((x) => x.hash !== "structured-draft" && x.status !== "excluded")
-    .map((x) => x.transcript)
-    .filter(Boolean)
-    .join("\n");
+  const clips = transcriptClips(c?.clips ?? [], incoming);
+  const captured = clips.map((clip) => clip.transcript).join("\n");
+  const outputLocale = c ? transcriptLocale(c) : locale;
+  const transcript = (
+    <ConversationTranscript
+      clips={clips}
+      locale={outputLocale}
+      partial={partial}
+      busy={busy}
+      onRetry={() => {
+        void action("retryTranslation");
+      }}
+    />
+  );
   async function create() {
     setBusy(true);
     try {
@@ -180,12 +200,16 @@ export function ConversationStage() {
       setBusy(true);
       const cleanup = await startRealtime(current.current.id, (event) => {
         if (!mounted.current) return;
-        if (event.language) setDetected(String(event.language));
+        if (event.language_code || event.language)
+          setDetected(String(event.language_code ?? event.language));
         if (event.event === "transcript.partial")
           setPartial(String(event.text ?? ""));
         if (event.event === "transcript.final") {
           setPartial("");
-          setLive((t) => t + (t ? "\n" : "") + String(event.text ?? ""));
+          if (event.segment) {
+            const segment = event.segment as Clip;
+            setIncoming((previous) => transcriptClips(previous, [segment]));
+          }
         }
         if (event.event === "draft.updated" && current.current)
           void refresh(current.current.id);
@@ -207,7 +231,6 @@ export function ConversationStage() {
       stop.current = cleanup;
       setConnected(true);
       setRecording(true);
-      setLive("");
     } catch (e) {
       setError((e as Error).message);
       setConnected(false);
@@ -385,7 +408,7 @@ export function ConversationStage() {
           <progress aria-label="Preparing structured draft" />
           <details>
             <summary>View saved transcript</summary>
-            <p className="conversation-transcript">{captured}</p>
+            {transcript}
           </details>
         </main>
       </div>
@@ -401,7 +424,11 @@ export function ConversationStage() {
             <Brand />
           </span>
           <span className="voice-stage-language">
-            AUTO · {detected === "Auto" ? "हिन्दी / English" : detected}
+            {say("Speech", "बोली")} · AUTO{" "}
+            {detected !== "Auto" && `(${detected})`}
+            {" · "}
+            {say("Transcript", "ट्रांसक्रिप्ट")} ·{" "}
+            {outputLocale === "hi-IN" ? "हिन्दी" : "English"}
           </span>
           <Link className="voice-exit" href="/setup">
             Exit
@@ -416,11 +443,22 @@ export function ConversationStage() {
         </div>
         <div className="voice-stage-scroll">
           <div className="voice-stage-content conversation-capture">
-            <div className={`voice-orb ${recording ? "orb-active" : ""}`}>
-              <div className="orb-halo" />
-              <div className="orb-core">
-                <Mic size={40} />
+            <div className="conversation-microphone-row">
+              <div className={`voice-orb ${recording ? "orb-active" : ""}`}>
+                <div className="orb-halo" />
+                <div className="orb-core">
+                  <Mic size={40} />
+                </div>
               </div>
+              <ConversationPoints
+                definition={
+                  c?.session.definition ??
+                  censusSurveys.find((s) => s.id === survey) ??
+                  censusSurveys[0]
+                }
+                locale={c?.session.locale ?? locale}
+                session={c?.session}
+              />
             </div>
             <p className="voice-stage-status" role="status">
               {recording
@@ -436,25 +474,7 @@ export function ConversationStage() {
                 "अपने सवाल और जवाब पूरे करें। बातचीत खत्म होने पर पूरा करें दबाएँ।",
               )}
             </p>
-            <section
-              className="voice-capture-card conversation-transcript-panel"
-              aria-label="Live conversation transcript"
-            >
-              <div className="voice-capture-label">
-                {say("Live transcript", "लाइव ट्रांसक्रिप्ट")}
-              </div>
-              <p className="conversation-transcript">
-                {captured ||
-                  live ||
-                  say(
-                    "Your conversation will appear here…",
-                    "आपकी बातचीत यहाँ दिखाई देगी…",
-                  )}
-              </p>
-              <p className="voice-live-transcript" aria-live="polite">
-                {partial}
-              </p>
-            </section>
+            {transcript}
             {error && (
               <div className="voice-conflict" role="alert">
                 {error}
@@ -499,7 +519,7 @@ export function ConversationStage() {
               )}
               <button
                 className="btn primary"
-                disabled={busy || (!captured && !live && !recording)}
+                disabled={busy || (!captured && !recording)}
                 onClick={finish}
               >
                 <Check size={24} />
@@ -735,7 +755,7 @@ export function ConversationStage() {
         )}
         <details className="conversation-transcript-details">
           <summary>Transcript and processing evidence</summary>
-          <p className="conversation-transcript">{captured}</p>
+          {transcript}
         </details>
       </main>
     </div>

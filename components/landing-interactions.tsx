@@ -22,6 +22,22 @@ import s from "@/app/landing.module.css";
 
 const modes = [
   {
+    title: "Conversation Interview",
+    Icon: MessageCircle,
+    audience: "FOR THE ENUMERATOR + RESPONDENT",
+    heading: "Talk naturally. We’ll listen.",
+    description:
+      "Cover the survey points in a shared conversation. Read the transcript in your selected language, then review the prepared form.",
+    points: [
+      "Survey points beside the microphone",
+      "Transcript in English or Hindi",
+      "Review the prepared form",
+    ],
+    question: "Tell me about your household.",
+    answer: "There are four of us. We live in a rented house.",
+    status: "Conversation captured · Review before submitting",
+  },
+  {
     title: "Self voice",
     Icon: UserRound,
     audience: "FOR THE RESPONDENT",
@@ -80,6 +96,15 @@ function ModeFlowDiagram({
 }) {
   const t = landingText(locale);
   const flows = [
+    {
+      description:
+        "Talk together. Read the transcript and review the prepared form.",
+      steps: [
+        { Icon: Users, Activity: MessageCircle, label: "Talk together" },
+        { Icon: Smartphone, Activity: Mic, label: "Read transcript" },
+        { Icon: ClipboardCheck, Activity: Check, label: "Review record" },
+      ],
+    },
     {
       description: "The phone asks aloud. You speak directly into the phone.",
       steps: [
@@ -218,7 +243,7 @@ export function ModePreview({ locale = "en" }: { locale?: LandingLocale }) {
             <h4>
               {t(phase === 1 ? "What is this member’s name?" : mode.question)}
             </h4>
-            {selected === 2 ? (
+            {mode.title === "Form entry" ? (
               <div className={s.fakeInput}>
                 <span>
                   {" "}

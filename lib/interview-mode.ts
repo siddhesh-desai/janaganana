@@ -1,10 +1,10 @@
 import { localized as t } from "./survey/schema";
 
 export const interviewModes = [
+  "conversation",
   "self",
   "assisted",
   "form",
-  "conversation",
 ] as const;
 export type InterviewMode = (typeof interviewModes)[number];
 export const modeDetails = {

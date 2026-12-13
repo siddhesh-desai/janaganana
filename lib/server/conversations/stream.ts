@@ -4,11 +4,13 @@ import { randomUUID } from "node:crypto";
 import { load, save, transaction } from "./store";
 import { extractConversation } from "../providers/gemini";
 import { verifyEvidence } from "../../conversation/evidence";
+import { queueTranslations } from "./translation";
 /** Persist immutable finalized text before any model call. */
 export async function finalizeTranscript(
   id: string,
   owner: string,
   text: string,
+  language?: string,
 ) {
   const clipId = randomUUID();
   const base = await transaction(async () => {
@@ -20,8 +22,10 @@ export async function finalizeTranscript(
       hash: "stream",
       status: "done",
       transcript: text,
+      language,
       proposals: [],
     });
+    await queueTranslations(c);
     c.revision++;
     await save(c);
     return c;

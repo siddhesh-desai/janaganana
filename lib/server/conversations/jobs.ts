@@ -15,7 +15,7 @@ export async function claim() {
   return dbTransaction(async () => {
     const token = randomUUID();
     const r = await query(
-      `UPDATE conversation_jobs SET status='running',attempts=attempts+1,lease_token=$1,lease_until=now()+interval '3 minutes' WHERE id=(SELECT j.id FROM conversation_jobs j JOIN conversations c ON c.id=j.conversation_id WHERE c.deleted_at IS NULL AND c.expires_at>now() AND NOT EXISTS (SELECT 1 FROM conversation_jobs other WHERE other.conversation_id=j.conversation_id AND other.id<>j.id AND other.status='running' AND other.lease_until>now()) AND (SELECT count(*) FROM conversation_jobs WHERE status='running' AND lease_until>now())<2 AND ((j.status='ready' AND j.available_at<=now()) OR (j.status='running' AND j.lease_until<now())) ORDER BY available_at FOR UPDATE OF j SKIP LOCKED LIMIT 1) RETURNING *`,
+      `UPDATE conversation_jobs SET status='running',attempts=attempts+1,lease_token=$1,lease_until=now()+interval '3 minutes' WHERE id=(SELECT j.id FROM conversation_jobs j JOIN conversations c ON c.id=j.conversation_id WHERE c.deleted_at IS NULL AND c.expires_at>now() AND NOT EXISTS (SELECT 1 FROM conversation_jobs other WHERE other.conversation_id=j.conversation_id AND other.id<>j.id AND other.status='running' AND other.lease_until>now()) AND (SELECT count(*) FROM conversation_jobs WHERE status='running' AND lease_until>now())<2 AND ((j.status='ready' AND j.available_at<=now()) OR (j.status='running' AND j.lease_until<now())) ORDER BY CASE WHEN j.kind='translate' THEN 1 ELSE 0 END,available_at FOR UPDATE OF j SKIP LOCKED LIMIT 1) RETURNING *`,
       [token],
     );
     return r.rows[0];

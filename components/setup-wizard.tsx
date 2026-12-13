@@ -270,39 +270,51 @@ export function SetupWizard(props: Props) {
         )}
         {step === 2 && (
           <>
-            <fieldset
-              className={`${s.options} ${s.fourOptions}`}
-              aria-label="Select an entry method"
-            >
-              <legend className="sr-only">{titles[2]}</legend>
-              {interviewModes.map((value) => (
-                <label
-                  key={value}
-                  className={`${s.option} ${mode === value ? s.selected : ""}`}
-                >
-                  <input
-                    type="radio"
-                    name="interview-mode"
-                    value={value}
-                    checked={mode === value}
-                    onChange={() => onMode(value)}
-                  />
-                  <OptionArt kind={value} />
-                  <span className={s.optionCopy}>
-                    <strong>{tr(modeDetails[value].title, locale)}</strong>
-                    <span>{tr(modeDetails[value].description, locale)}</span>
-                  </span>
-                  <span className={s.choiceCheck}>
-                    <Check size={16} />
-                  </span>
-                  {value === "form" && (
-                    <small className={s.flowBadge}>
-                      Wispr Flow + {say("keyboard", "कीबोर्ड")}
-                    </small>
-                  )}
-                </label>
-              ))}
-            </fieldset>
+            <div className={s.modeLayout}>
+              <fieldset
+                className={`${s.options} ${s.fourOptions}`}
+                aria-label="Select an entry method"
+              >
+                <legend className="sr-only">{titles[2]}</legend>
+                {interviewModes.map((value) => (
+                  <label
+                    key={value}
+                    className={`${s.option} ${mode === value ? s.selected : ""}`}
+                  >
+                    <input
+                      type="radio"
+                      name="interview-mode"
+                      value={value}
+                      checked={mode === value}
+                      onChange={() => onMode(value)}
+                    />
+                    <OptionArt kind={value} />
+                    <span className={s.optionCopy}>
+                      <strong>{tr(modeDetails[value].title, locale)}</strong>
+                      <span>{tr(modeDetails[value].description, locale)}</span>
+                    </span>
+                    <span className={s.choiceCheck}>
+                      <Check size={16} />
+                    </span>
+                    {value === "form" && (
+                      <small className={s.flowBadge}>
+                        Wispr Flow + {say("keyboard", "कीबोर्ड")}
+                      </small>
+                    )}
+                  </label>
+                ))}
+              </fieldset>
+              <button
+                type="button"
+                className={`${s.continue} ${s.sideStart}`}
+                disabled={blocked}
+                onClick={onStart}
+              >
+                {mode === "form"
+                  ? say("Start form", "फ़ॉर्म शुरू करें")
+                  : say("Start interview", "साक्षात्कार शुरू करें")}
+              </button>
+            </div>
             {blocked && (
               <p className={s.availability} role="status">
                 {say(
@@ -352,18 +364,15 @@ export function SetupWizard(props: Props) {
           <span className={s.selectionSummary}>
             {steps[step]} · {step + 1} / 3
           </span>
-          <button
-            type="button"
-            className={s.continue}
-            disabled={step === 2 && blocked}
-            onClick={() => (step < 2 ? setStep(step + 1) : onStart())}
-          >
-            {step < 2
-              ? say("Continue", "आगे बढ़ें")
-              : mode === "form"
-                ? say("Start form", "फ़ॉर्म शुरू करें")
-                : say("Start interview", "साक्षात्कार शुरू करें")}
-          </button>
+          {step < 2 && (
+            <button
+              type="button"
+              className={s.continue}
+              onClick={() => setStep(step + 1)}
+            >
+              {say("Continue", "आगे बढ़ें")}
+            </button>
+          )}
         </div>
         {resumeLabel && (
           <button type="button" className={s.resume} onClick={onResume}>

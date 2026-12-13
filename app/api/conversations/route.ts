@@ -32,7 +32,11 @@ export async function POST(r: Request) {
       })
       .parse(await r.json());
     const definition = censusSurveys.find((s) => s.id === body.surveyId);
-    if (!definition) throw new Error("Unknown survey");
+    if (!definition)
+      return Response.json(
+        { error: "Choose a valid survey before starting the microphone." },
+        { status: 400 },
+      );
     const jar = await cookies();
     if (!jar.get("conversation-owner"))
       jar.set("conversation-owner", randomBytes(32).toString("hex"), {
@@ -47,6 +51,7 @@ export async function POST(r: Request) {
     const c = {
       id: session.id,
       owner: createHash("sha256").update(token).digest("hex"),
+      transcriptLocale: body.locale,
       revision: 0,
       session,
       state: "ready" as const,
@@ -56,13 +61,33 @@ export async function POST(r: Request) {
     };
     await transaction(() => save(c));
     return Response.json({ ...c, owner: undefined });
-  } catch {
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? String(error.code)
+        : "";
+    const serviceError = [
+      "ECONNREFUSED",
+      "ENOTFOUND",
+      "ETIMEDOUT",
+      "EHOSTUNREACH",
+      "28P01",
+      "3D000",
+      "42P01",
+    ].includes(code);
+    const message =
+      code === "42P01"
+        ? "The conversation database needs initialization. Run npm run conversation:migrate, then retry."
+        : ["28P01", "3D000"].includes(code)
+          ? "The conversation database configuration is invalid. Check DATABASE_URL and the PostgreSQL service."
+          : serviceError
+            ? "The conversation database is unavailable. Start Docker Desktop and the conversation services, then retry."
+            : "Could not create conversation. Check the survey and service configuration.";
     return Response.json(
       {
-        error:
-          "Could not create conversation. Check the survey and service configuration.",
+        error: message,
       },
-      { status: 400 },
+      { status: serviceError ? 503 : 400 },
     );
   }
 }

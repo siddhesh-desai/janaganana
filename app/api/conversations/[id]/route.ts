@@ -9,6 +9,11 @@ import {
   remove,
 } from "@/lib/server/conversations/store";
 import { enabled, originOK, owner } from "@/lib/server/conversations/auth";
+import {
+  queueTranslations,
+  translateClip,
+} from "@/lib/server/conversations/translation";
+import { transcriptClips } from "@/lib/conversation/transcript";
 
 import {
   addRecord,
@@ -79,6 +84,7 @@ export async function POST(r: Request, ctx: Context) {
           "reopen",
           "retryJobs",
           "excludeRecovery",
+          "retryTranslation",
         ]),
         revision: z.number().int(),
         target: z
@@ -102,6 +108,11 @@ export async function POST(r: Request, ctx: Context) {
       .parse(await r.json());
     const c = await transaction(async () => {
       const c = await load(id, who);
+      if (body.action === "retryTranslation") {
+        await queueTranslations(c, true);
+        await save(c);
+        return c;
+      }
       if (c.revision !== body.revision)
         throw new Error("Record changed. Reload and try again.");
       if (
@@ -300,7 +311,7 @@ export async function POST(r: Request, ctx: Context) {
       if (body.action === "complete") {
         if (process.env.DATABASE_URL) {
           const jobs = await query(
-            "SELECT id FROM conversation_jobs WHERE conversation_id=$1 AND status IN ('ready','running','failed')",
+            "SELECT id FROM conversation_jobs WHERE conversation_id=$1 AND kind<>'translate' AND status IN ('ready','running','failed')",
             [id],
           );
           if (jobs.rowCount)
@@ -325,6 +336,11 @@ export async function POST(r: Request, ctx: Context) {
       await save(c);
       return c;
     });
+    if (body.action === "retryTranslation" && !process.env.DATABASE_URL) {
+      for (const clip of transcriptClips(c.clips))
+        await translateClip(id, who, clip.id);
+      return Response.json(publicState(await load(id, who)));
+    }
     return Response.json(publicState(c));
   } catch (error) {
     return Response.json(

@@ -219,7 +219,8 @@ export function populateInterview(
       );
   }
   if (generated.proposals.length) c.clips.push(generated);
-  c.session.locale = output.language;
+  // The model detects spoken language; the enumerator chooses the UI/transcript language.
+  c.session.locale = c.transcriptLocale ?? c.session.locale;
   c.analysis = {
     status: "done",
     clipIds,

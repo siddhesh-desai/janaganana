@@ -1,10 +1,17 @@
 import type { Session } from "../engine/session";
 import type { ConversationProposal } from "./evidence";
+export type TranscriptLocale = "en-IN" | "hi-IN";
 export type Clip = {
   id: string;
   hash: string;
   status: "pending" | "processing" | "done" | "failed" | "excluded";
   transcript?: string;
+  language?: string;
+  translation?: {
+    locale: TranscriptLocale;
+    status: "pending" | "done" | "failed";
+    text?: string;
+  };
   error?: string;
   proposals: {
     id: string;
@@ -15,6 +22,7 @@ export type Clip = {
 export type Conversation = {
   id: string;
   owner: string;
+  transcriptLocale?: TranscriptLocale;
   streamingUntil?: number;
   analysis?: {
     status: "queued" | "processing" | "done" | "failed";

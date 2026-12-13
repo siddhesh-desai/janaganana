@@ -6,7 +6,7 @@
 **Speak naturally. Review confidently. Make every household count.**
 
 A voice-first enumeration prototype for an enumerator and a respondent sharing one device.
-English and Hindi · Three ways to answer · Evidence behind every captured value
+English and Hindi · Four ways to answer · Evidence behind every captured value
 
 **[Open the live demo ↗](https://janaganana-squadron.vercel.app/)** · [Run locally](#run-in-one-command) · [Judge walkthrough](#take-a-quick-tour) · [Under the hood](#under-the-hood)
 
@@ -88,11 +88,12 @@ For a short presentation, show partial capture and correction first; a full cens
 
 ### Choose the right input mode
 
-| Mode               | Experience                                                      | What it needs                                                                                        |
-| :----------------- | :-------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
-| **Self voice**     | Spoken questions, automatic listening, editable answer preview. | Browser speech recognition, microphone permission, and an installed voice for the selected language. |
-| **Assisted voice** | Read the question on screen; tap to start and finish an answer. | Browser speech recognition and microphone permission. No TTS voice required.                         |
-| **Form entry**     | Type, select options, or dictate into focused text inputs.      | A browser. Wispr Flow is optional and must be installed separately for external dictation.           |
+| Mode                       | Experience                                                                                                     | What it needs                                                                                                                           |
+| :------------------------- | :------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conversation Interview** | Talk together with survey guidance; read the transcript in the selected language and review the prepared form. | Sarvam and Gemini keys, PostgreSQL, private audio storage, and the conversation worker. See [Conversation setup](docs/CONVERSATION.md). |
+| **Self voice**             | Spoken questions, automatic listening, editable answer preview.                                                | Browser speech recognition, microphone permission, and an installed voice for the selected language.                                    |
+| **Assisted voice**         | Read the question on screen; tap to start and finish an answer.                                                | Browser speech recognition and microphone permission. No TTS voice required.                                                            |
+| **Form entry**             | Type, select options, or dictate into focused text inputs.                                                     | A browser. Wispr Flow is optional and must be installed separately for external dictation.                                              |
 
 Voice needs a secure context: **localhost** or **HTTPS** on a hosted demo. Speech support depends on browser, device, language, and installed voices. If speech is unavailable, use Form entry. Wispr Flow supplies text through its desktop app or keyboard; this prototype has no embedded Wispr SDK or API integration.
 

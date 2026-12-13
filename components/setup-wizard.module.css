@@ -508,6 +508,24 @@
 .fourOptions {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.modeLayout {
+  position: relative;
+  width: min(780px, 100%);
+  margin: 0 auto;
+}
+.sideStart {
+  display: block;
+  margin: 20px auto 0;
+}
+@media (min-width: 1200px) {
+  .sideStart {
+    position: absolute;
+    left: calc(100% + 24px);
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+  }
+}
 @media (max-width: 600px) {
   .fourOptions {
     grid-template-columns: 1fr;

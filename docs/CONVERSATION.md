@@ -1,6 +1,18 @@
 # Conversation Interview
 
-Conversation Interview is the fourth entry mode in the existing setup wizard. The chosen survey and language carry into `/interview/conversation`. `/conversation` redirects there. It uses the existing Brand, workspace, choice-card and form patterns. Existing local modes still work without provider credentials.
+Conversation Interview is the first entry mode in the setup wizard, followed by Self voice, Assisted voice and Form entry. The chosen survey and language carry into `/interview/conversation`. `/conversation` redirects there. It uses the existing Brand, workspace, choice-card and form patterns. Existing local modes still work without provider credentials.
+
+## Guidance and transcript language
+
+The **Points to cover in conversation** card sits beside the microphone on desktop and below it on smaller screens. Expand it to read the pinned survey's questions and answer options. Household and repeatable member questions use the same definition as Form entry. After extraction, captured and not-applicable indicators come from validated answers; the guide does not guess completion from live speech.
+
+The setup language is also the transcript output language. Hindi, English and mixed speech are detected automatically: choosing English produces an English transcript even when the speakers use Hindi. Choosing Hindi produces a Hindi transcript. Extraction preserves the selected interface language.
+
+Each finalized source segment is saved before an idempotent `translate` job is queued. The existing worker calls Sarvam's `/translate` endpoint with `mayura:v1`, automatic source detection, and the selected target language. Requests are split at sentence/word boundaries within the 1,000-character limit. This uses the existing `SARVAM_API_KEY` and consumes translation quota. Run the worker during recording for the transcript to update. Original audio acknowledgements and extraction do not wait for translation.
+
+The transcript body displays completed translations in source order; pending parts show a preparing indicator. **View original transcript** retains the original finalized words and the current provisional speech. **Prepare / retry translation** supports older records and failed translations. Translations are stored separately from original text, so extraction and exact-quote evidence always use the original. Translation jobs have bounded retries, preserve manual answers, and do not block final record submission. Opening/reloading a record does not silently enqueue paid translation work.
+
+The conversation snapshot stores optional `transcriptLocale` and per-clip translation metadata. Existing snapshots default to the saved session language. The current JSONB tables and job queue require no schema migration for this feature. Extraction/recovery jobs take precedence over queued translations. Deleted/expired records reject late translation results.
 
 ## Local setup
 
@@ -40,6 +52,16 @@ The finish manifest requires contiguous durable coverage and sealed recording ep
 ## Verification
 
 Normal CI uses provider mocks and needs no infrastructure. On Node 26 use `NODE_OPTIONS=--no-experimental-webstorage npm test`, plus `npm run typecheck` and `npm run build`.
+
+The automated conversation tests cover translation, accumulating live/saved segments, guidance while recording, selected-language persistence, extraction after Complete, manual follow-ups, review barriers, completion/export/reopen, and late results after deletion. Microphone and provider responses are simulated in these tests.
+
+To exercise real translation and extraction with fictional text, independently of Docker:
+
+```sh
+node --env-file=.env --import tsx scripts/test-conversation-providers.ts
+```
+
+This opt-in check consumes Sarvam and Gemini quota. It saves isolated fictional snapshots under `tmp/`, verifies Hindi/English/mixed-language translation and original evidence, then checks manual follow-ups, completion, exports and reopening. It does not capture microphone audio or exercise PostgreSQL/S3; use the live audio scripts below for those checks.
 
 Opt-in integration scripts require an isolated configured Postgres database and private S3 bucket:
 
