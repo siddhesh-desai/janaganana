@@ -189,6 +189,15 @@ export function ConversationStage() {
         }
         if (event.event === "draft.updated" && current.current)
           void refresh(current.current.id);
+        if (event.event === "stream.limit") {
+          setRecording(false);
+          setError(
+            say(
+              "Recording paused after four minutes. Once the transcript finishes, start the microphone again to continue.",
+              "चार मिनट बाद रिकॉर्डिंग रुकी। प्रतिलेख पूरा होने पर जारी रखने के लिए माइक्रोफ़ोन फिर शुरू करें।",
+            ),
+          );
+        }
         if (event.event === "error") {
           setError(String(event.message));
           stop.current?.();

@@ -25,7 +25,11 @@ import type { Conversation } from "@/lib/conversation/state";
 export const runtime = "nodejs";
 export const maxDuration = 180;
 type Context = { params: Promise<{ id: string }> };
-const publicState = (c: Conversation) => ({ ...c, owner: undefined });
+const publicState = (c: Conversation) => ({
+  ...c,
+  owner: undefined,
+  streamingToken: undefined,
+});
 export async function GET(_: Request, ctx: Context) {
   try {
     const c = await load((await ctx.params).id, await owner());

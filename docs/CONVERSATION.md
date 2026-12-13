@@ -17,6 +17,28 @@ In a second terminal run `npm run conversation:worker`. Open `/setup`, choose En
 
 For production build testing run `npm run build:conversation` and `npm run start:conversation`. The custom streaming server needs the source tree and runtime dependencies; Next's generated standalone server does not provide this WebSocket endpoint. Do not deploy `.next/standalone` alone for Conversation.
 
+## Deploy on Vercel
+
+The existing Next.js project serves the WebSocket at `/api/conversation-stream` on the same domain as the app. In Vercel, use the Next.js framework preset, Node.js 24 and Fluid Compute. Keep the default Next.js build command. The streaming Function has a five-minute limit and pauses capture after four minutes to leave time for the browser to flush its last audio and for Sarvam to return the final transcript. Once the transcript finishes, start the microphone again to continue the same interview. Each recording uses a separate audio epoch in the same draft. [Vercel WebSockets](https://vercel.com/docs/functions/websockets#nextjs)
+
+1. Provision Postgres and a private S3-compatible bucket reachable by both Vercel and the worker. Use a one-day bucket lifecycle policy as a backstop for interrupted uploads. Use endpoint URLs and credentials for these hosted services. Run `npm ci` and `npm run conversation:migrate` once against the hosted database with `DATABASE_URL` set.
+2. Run `npm run conversation:worker` as an always-on background process on a Node.js 24 host, with restart on failure. Supply the shared service variables below. To use the repository's container, build `Dockerfile.conversation` and override its command with `npm run conversation:worker`. The worker polls Postgres and needs no public port.
+3. In the Vercel project's Environment Variables, add the shared variables and `CONVERSATION_LOCAL_DEMO=true` for Production. To try the beta first in Preview, configure its own database and bucket and run a worker against those services. Deploy the updated commit after saving the Vercel settings.
+4. Check `/api/conversations` on the deployment domain for `"enabled": true` and `"durable": true`. Those flags report configuration. Then open `/setup` on that same domain and use fictional data to verify live transcription, **Complete conversation**, and draft generation. A draft that stays queued warrants checking that the worker is running against the same Postgres database.
+
+| Shared variable | Value |
+| --- | --- |
+| `SARVAM_API_KEY` | Sarvam key with realtime speech-to-text access |
+| `GEMINI_API_KEY` | Gemini API key |
+| `GEMINI_MODEL` | Optional model override. Defaults to `gemini-3.5-flash-lite`. |
+| `DATABASE_URL` | Hosted Postgres connection string with TLS as required by the provider |
+| `AUDIO_STORAGE_ENDPOINT` | HTTPS S3-compatible endpoint |
+| `AUDIO_STORAGE_REGION` | Signing region required by the storage provider. Defaults to `us-east-1`. |
+| `AUDIO_STORAGE_BUCKET` | Name of the private audio bucket |
+| `AUDIO_STORAGE_ACCESS_KEY_ID` and `AUDIO_STORAGE_SECRET_ACCESS_KEY` | Credentials permitted to read, write and delete objects in that bucket |
+
+The production flag retains the existing demo scope. Keep provider and service credentials server-side. Protect or limit access to any deployment with Conversation enabled. An owner cookie isolates drafts between browsers, while anyone who can reach the enabled setup can start a new session and consume provider quota. Use fictional data only.
+
 ## Record first, process on Complete
 
 The enumerator starts the microphone and conducts the interview. The mobile capture screen uses the same voice-stage design as the other voice modes. It shows only recording controls and the live Sarvam transcript; there are no per-field confirmation actions while recording. Hindi, English and mixed speech are detected automatically.

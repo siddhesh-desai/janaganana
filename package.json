@@ -11,14 +11,15 @@
     "format": "prettier --write app components lib fixtures tests *.ts *.json *.yml README.md",
     "dev:conversation": "node --env-file=.env --import tsx server/conversation.ts",
     "start:conversation": "NODE_ENV=production CONVERSATION_SERVER_BUILD=true node --env-file=.env --import tsx server/conversation.ts",
-    "conversation:migrate": "node --env-file=.env --import tsx scripts/migrate-conversations.ts",
-    "conversation:worker": "node --env-file=.env --import tsx worker/conversations.ts",
+    "conversation:migrate": "node --env-file-if-exists=.env --import tsx scripts/migrate-conversations.ts",
+    "conversation:worker": "node --env-file-if-exists=.env --import tsx worker/conversations.ts",
     "build:conversation": "CONVERSATION_SERVER_BUILD=true next build"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1188.0",
     "@fontsource/noto-sans": "^5.2.0",
     "@fontsource/noto-sans-devanagari": "^5.2.0",
+    "@vercel/functions": "^3.13.0",
     "@vercel/speed-insights": "^2.1.1",
     "lucide-react": "^0.468.0",
     "next": "^16.0.0",

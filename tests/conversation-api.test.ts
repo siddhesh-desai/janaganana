@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 let store: typeof import("../lib/server/conversations/store");
 let api: typeof import("../app/api/conversations/[id]/route");
 let id: string;
+const who = createHash("sha256").update("test-owner").digest("hex");
 beforeEach(async () => {
   vi.resetModules();
   process.env.CONVERSATION_ALLOW_FILE_DEMO = "true";
@@ -25,7 +26,7 @@ beforeEach(async () => {
   id = session.id;
   await store.save({
     id,
-    owner: createHash("sha256").update("test-owner").digest("hex"),
+    owner: who,
     revision: 0,
     session,
     state: "ready",
@@ -67,6 +68,41 @@ describe("conversation API barriers", () => {
     const r = await api.GET(new Request("http://localhost"), {
       params: Promise.resolve({ id }),
     });
-    expect((await r.json()).owner).toBeUndefined();
+    expect(await r.json()).not.toHaveProperty("owner");
+  });
+  it("excludes concurrent capture and fences cleanup after lease expiry", async () => {
+    const { acquireStream, releaseStream } =
+      await import("../lib/server/conversations/realtime");
+    const { finalizeTranscript } =
+      await import("../lib/server/conversations/stream");
+    const url = new URL("http://localhost/?id=" + id);
+    const first = await acquireStream(url, who);
+    await expect(acquireStream(url, who)).rejects.toThrow(
+      "Capture unavailable",
+    );
+    const response = await api.GET(new Request("http://localhost"), {
+      params: Promise.resolve({ id }),
+    });
+    expect(await response.json()).not.toHaveProperty("streamingToken");
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 46000);
+    try {
+      const replacement = await acquireStream(url, who);
+      await releaseStream(first);
+      await expect(
+        finalizeTranscript(id, who, "Stale transcript", first.token),
+      ).rejects.toThrow("Capture lease expired");
+      await finalizeTranscript(
+        id,
+        who,
+        "Current transcript",
+        replacement.token,
+      );
+      await releaseStream(replacement);
+      expect(
+        (await store.load(id, who)).clips.map((clip) => clip.transcript),
+      ).toEqual(["Current transcript"]);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
