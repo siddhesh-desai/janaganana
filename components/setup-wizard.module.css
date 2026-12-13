@@ -131,7 +131,7 @@
 }
 .option:hover {
   border-color: #94b0cb;
-  background: white;
+  background: #f0f5fa;
 }
 .option input {
   position: absolute;
@@ -147,7 +147,8 @@
   outline: 3px solid #a6c4ea;
   outline-offset: 4px;
 }
-.selected {
+.option.selected,
+.option.selected:hover {
   border-color: var(--primary);
   background: #f0f5fa;
   box-shadow:

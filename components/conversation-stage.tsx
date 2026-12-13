@@ -70,9 +70,11 @@ export function ConversationStage() {
     return body;
   }
   async function refresh(id: string) {
+    const previousId = current.current?.id;
     const next = await json(await fetch(base(id)));
     if (
       mounted.current &&
+      current.current?.id === previousId &&
       (!current.current || next.revision >= current.current.revision)
     ) {
       setC(next);
@@ -397,6 +399,85 @@ export function ConversationStage() {
     a.click();
     URL.revokeObjectURL(url);
   }
+  async function discardDraft() {
+    const saved = current.current;
+    if (
+      !saved ||
+      busy ||
+      !confirm(
+        say(
+          "Delete this draft and its recordings and start over?",
+          "यह मसौदा और इसकी रिकॉर्डिंग मिटाकर फिर से शुरू करें?",
+        ),
+      )
+    )
+      return;
+
+    setBusy(true);
+    setError("");
+    const failure = say(
+      "Could not delete the draft. Try again.",
+      "मसौदा नहीं मिट सका। फिर से कोशिश करें।",
+    );
+    try {
+      const response = await fetch(base(saved.id), { method: "DELETE" });
+      if (!response.ok) throw new Error(failure);
+      if (localStorage.getItem("conversation-id") === saved.id)
+        localStorage.removeItem("conversation-id");
+      localStorage.removeItem(`audio-manifest-${saved.id}`);
+      const params = new URLSearchParams(location.search);
+      const nextSurvey = params.get("survey") || saved.session.definition.id;
+      params.set("survey", nextSurvey);
+      params.delete("conversation");
+      params.delete("editTarget");
+      window.history.replaceState(
+        null,
+        "",
+        `/interview/conversation?${params}`,
+      );
+      current.current = null;
+      setC(null);
+      setSurvey(nextSurvey);
+      setReview(false);
+      setConfirmed(false);
+      setPartial("");
+      setIncoming([]);
+      setDetected("Auto");
+      focused.current = false;
+      if (window.indexedDB) {
+        try {
+          const frames = await audioBuffer.all();
+          await Promise.all(
+            frames
+              .filter((frame) => frame.id === saved.id)
+              .map((frame) => audioBuffer.remove(frame.key)),
+          );
+        } catch {
+          setError(
+            say(
+              "The draft was deleted. Some recovery audio could not be cleared from this browser.",
+              "मसौदा मिटा दिया गया। कुछ रिकवरी ऑडियो इस ब्राउज़र से नहीं मिट सका।",
+            ),
+          );
+        }
+      }
+    } catch {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const startOver = c && c.state !== "completed" && (
+    <button
+      type="button"
+      className="btn secondary"
+      disabled={busy || connected || !!startup || finishing}
+      onClick={discardDraft}
+    >
+      <RotateCcw size={16} aria-hidden="true" />
+      {say("Delete draft and start over", "मसौदा मिटाएँ और फिर शुरू करें")}
+    </button>
+  );
   const pending =
     c?.clips
       .flatMap((clip) => clip.proposals)
@@ -464,6 +545,7 @@ export function ConversationStage() {
               {say("Enter answers manually", "जवाब खुद भरें")}
             </button>
           )}
+          {startOver}
           {error && <p role="alert">{error}</p>}
           <details open={!finishing && stage === "queued"}>
             <summary>View saved transcript</summary>
@@ -592,6 +674,7 @@ export function ConversationStage() {
                 {say("Complete conversation", "बातचीत पूरी करें")}
               </button>
             </div>
+            {startOver}
             <details className="conversation-recovery">
               <summary>Recording interrupted?</summary>
               <button
@@ -845,11 +928,13 @@ export function ConversationStage() {
                     void action("removeMember", { groupId, recordId });
                   }}
                   onReview={toReview}
+                  beforeReview={startOver}
                 />
               </div>
             </div>
           </>
         )}
+        {review && startOver}
         <details className="conversation-transcript-details">
           <summary>Transcript and processing evidence</summary>
           {transcript}

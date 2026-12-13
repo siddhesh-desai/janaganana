@@ -78,6 +78,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("deletes the saved draft after confirmation and restarts in Conversation Interview", async () => {
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirm);
+  const id = c.id;
+  const manifestKey = `audio-manifest-${id}`;
+  localStorage.setItem(manifestKey, "{}");
+  window.history.replaceState(
+    null,
+    "",
+    `/interview/conversation?survey=${houselistingSurvey.id}&conversation=${id}`,
+  );
+
+  render(<ConversationStage />);
+  const button = await screen.findByRole("button", {
+    name: "Delete draft and start over",
+  });
+  fireEvent.click(button);
+  expect(localStorage.getItem("conversation-id")).toBe(id);
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", {
+        name: "Delete draft and start over",
+      }),
+    ).toBeNull(),
+  );
+  expect(fetch).toHaveBeenCalledWith(`/api/conversations/${id}`, {
+    method: "DELETE",
+  });
+  expect(localStorage.getItem("conversation-id")).toBeNull();
+  expect(localStorage.getItem(manifestKey)).toBeNull();
+  expect(location.search).toBe(`?survey=${houselistingSurvey.id}`);
+  expect(
+    screen.getByRole("button", { name: "Start conversation microphone" }),
+  ).toBeTruthy();
+});
+
 it("shows browser permission progress and lets the user cancel and retry", async () => {
   vi.mocked(startRealtime).mockImplementationOnce(
     async (_getId, _event, options) => {

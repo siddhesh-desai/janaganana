@@ -1,5 +1,11 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   AudioLines,
   CheckCheck,
@@ -36,6 +42,7 @@ type Props = {
   onAdd: (groupId: string) => void;
   onRemove: (groupId: string, id: string) => void;
   onReview: () => void;
+  beforeReview?: ReactNode;
 };
 function FormField({
   field,
@@ -248,6 +255,7 @@ export function TraditionalForm({
   onAdd,
   onRemove,
   onReview,
+  beforeReview,
 }: Props) {
   const say = (english: string, hindi: string) =>
     session.locale === "hi-IN" ? hindi : english;
@@ -454,7 +462,9 @@ export function TraditionalForm({
           {notice}
         </div>
       )}
-      <div className="form-review-footer">
+      <div
+        className={`form-review-footer${beforeReview ? " form-review-footer-with-actions" : ""}`}
+      >
         <div className="form-footer-status">
           <span className="form-draft-status" role="status">
             <CheckCheck size={17} />
@@ -478,14 +488,17 @@ export function TraditionalForm({
             />
           </div>
         </div>
-        <button
-          type="button"
-          className="btn primary"
-          disabled={stats.resolved < stats.total || hasErrors}
-          onClick={review}
-        >
-          Review
-        </button>
+        <div className="form-footer-actions">
+          {beforeReview}
+          <button
+            type="button"
+            className="btn primary"
+            disabled={stats.resolved < stats.total || hasErrors}
+            onClick={review}
+          >
+            Review
+          </button>
+        </div>
       </div>
     </section>
   );

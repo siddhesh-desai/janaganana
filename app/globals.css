@@ -351,7 +351,13 @@
   margin-top: 25px;
   z-index: 10;
 }
-.form-review-footer > .btn {
+.form-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.form-footer-actions .primary {
   flex-shrink: 0;
 }
 @media (max-width: 760px) {
@@ -379,6 +385,12 @@
   .form-review-footer {
     bottom: max(8px, env(safe-area-inset-bottom));
     gap: 8px;
+  }
+  .form-review-footer-with-actions {
+    flex-wrap: wrap;
+  }
+  .form-review-footer-with-actions .form-footer-actions {
+    width: 100%;
   }
   .form-completion strong {
     font-size: 12px;

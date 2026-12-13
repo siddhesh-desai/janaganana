@@ -152,7 +152,7 @@ function LocalSurveyApp({
   const phase = phaseForPath(path);
   const internalDestination = useRef<string | null>(null);
   const [locale, setLocale] = useState<Locale>("en-IN");
-  const [mode, setMode] = useState<InterviewMode>("self");
+  const [mode, setMode] = useState<InterviewMode>("conversation");
   const [feedback] = useState(() => new FeedbackAudio());
   const [session, setSession] = useState<Session | null>(null);
   const [active, setActive] = useState<Target>({ fieldId: "memberCount" });
@@ -377,8 +377,6 @@ function LocalSurveyApp({
       if (saved) {
         setSession(saved);
         setLocale(saved.locale);
-        setMode(saved.mode);
-        setQuestionVoice(saved.mode === "self" && !!speaker);
       }
     } catch {
       setStorageError(
@@ -1135,6 +1133,7 @@ function LocalSurveyApp({
       return;
     }
     setSession(null);
+    setMode("conversation");
     setPhase("setup");
     setText("");
     setNotice("");

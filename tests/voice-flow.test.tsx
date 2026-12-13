@@ -237,6 +237,13 @@ describe("voice interview acceptance flow with simulated browser audio", () => {
     });
     expect(screen.getByText(/Microphone access was denied/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(
+      (
+        screen.getByRole("radio", {
+          name: /Conversation Interview/,
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
     expect(screen.getByRole("radio", { name: /Form entry/ })).toBeTruthy();
   });
   it("releases microphone tracks when permission resolves after leaving the page", async () => {
