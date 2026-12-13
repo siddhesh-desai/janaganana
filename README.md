@@ -1,130 +1,145 @@
+<div align="center">
+  <img src="docs/assets/readme-banner.svg" alt="Janaganana — Every household. Every voice. A spoken answer becomes a reviewable survey record." width="1200" />
+
 # Janaganana
 
-Turn a multilingual interview into an evidence-backed survey record. Built for an enumerator and a respondent sharing one device. Independent research prototype; fictional data only, no official government integration.
+**Speak naturally. Review confidently. Make every household count.**
 
-## Guides
+A voice-first enumeration prototype for an enumerator and a respondent sharing one device.
+English and Hindi · Three ways to answer · Evidence behind every captured value
 
-- [Demo walkthrough and sample answers](docs/DEMO.md)
-- [Supported answer formats and questionnaire audit](docs/ANSWER_INPUTS.md)
-- [Local and production deployment](docs/DEPLOYMENT.md)
-- [Contributing and code layout](CONTRIBUTING.md)
-- [Original technical design proposal](docs/ORIGINAL_TDD.md) — historical plans; the implementation and current limits are described below.
+**[Open the live demo ↗](https://janaganana-squadron.vercel.app/)** · [Run locally](#run-in-one-command) · [Judge walkthrough](#take-a-quick-tour) · [Under the hood](#under-the-hood)
 
-## Run
+Built by **Team Squadron** for **India Runs on Voice**, the Wispr Flow × Scaler hackathon.
 
-Node.js 24 and npm:
+</div>
+
+---
+
+## From a conversation to a record
+
+Field interviews involve more than filling boxes: people speak, clarify, and correct themselves. Janaganana connects that conversation to a structured survey, while keeping the respondent’s answer and the reviewer’s decision visible.
+
+| Speak or enter                                                                  | Check and correct                                                                 | Review and export                                                   |
+| :------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------- | :------------------------------------------------------------------ |
+| Answer in English or Hindi, with voice, assisted voice, or a conventional form. | Inspect source evidence, fix spelling, and resolve conflicting values explicitly. | Validate the record, submit deliberately, and download JSON or CSV. |
+
+- **One question at a time.** Self voice reads the question and opens the microphone; a valid spoken answer gets a two-second editable preview.
+- **Help when it’s needed.** Assisted voice gives the interviewer control of the microphone. Form entry works with typing, selection, or external dictation such as Wispr Flow.
+- **A record you can inspect.** Captured values retain source excerpts and correction history. Missing or inconsistent answers block submission.
+- **A reusable foundation.** Survey definitions are versioned data, separate from extraction, validation, and export.
+
+> Independent research prototype. Use fictional data only. No government affiliation, official portal integration, or official census submission.
+
+## Run in one command
+
+**Prerequisite:** Docker with Docker Compose, with the Docker engine running. From a clone of this repository:
+
+```sh
+git clone https://github.com/siddhesh-desai/janaganana.git
+cd janaganana
+docker compose up --build
+```
+
+Open **[http://localhost:3000](http://localhost:3000)**. Port **3000** serves the Janaganana landing page; choose **Start a survey**, or go directly to **[/setup](http://localhost:3000/setup)**.
+
+**No API keys, account, database, model downloads, or `.env` file are required.** The parser runs locally. The first build needs internet access to download the base image and npm dependencies. Browser speech recognition may also require internet access through the browser’s speech provider; form entry remains available.
+
+```sh
+# Check that the server is ready
+curl --fail http://localhost:3000/api/health
+
+# Stop the app (in another terminal)
+docker compose down
+```
+
+<details>
+<summary><strong>Prefer Node.js? Local development and production</strong></summary>
+
+Use **Node.js 24** (also specified in [.nvmrc](.nvmrc)) and npm:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). No `.env`, accounts, API keys, or model downloads are required.
-
-With a running Docker engine:
+Open [http://localhost:3000](http://localhost:3000). For a production Node server:
 
 ```sh
-docker compose up --build
-```
-
-Production without Docker:
-
-```sh
-npm ci
 npm run build
 npm start
 ```
 
-## Pages and browser navigation
+[.env.example](.env.example) documents the intentionally key-free setup; copying it is optional. For hosting, logs, and browser requirements, see the [deployment guide](docs/DEPLOYMENT.md).
 
-The landing-page language switch offers English (`/?lang=en`) and Hindi (`/?lang=hi`), including the previews, impact calculator, methodology, and page metadata. The selected language is shareable and survives refresh.
+</details>
 
-`/` introduces Janaganana with illustrated workflows, an interactive interview-mode preview, and an impact scenario calculator. Survey buttons lead to `/setup`, a full-screen language → survey → entry-mode wizard. Back preserves selections, and a saved interview can be resumed from any step. Each interview mode has a route: `/interview/self`, `/interview/assisted`, and `/interview/form`. `/interview` restores the saved mode. `/review` checks the current record, and `/complete` shows the submitted record and exports.
+## Take a quick tour
 
-The landing page includes compact Census 2027 phase cards and the official self-enumeration → SE ID → enumerator-visit sequence. Timeline sources were checked on 30 November 2026 against the [latest PIB update](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2337054&lang=1&reg=1). Both phase questionnaires can be explored in each mode. Secure cross-device draft handoff, visit tracking and official portal integration remain proposed work.
+**Try it online:** [janaganana-squadron.vercel.app](https://janaganana-squadron.vercel.app/). The same workflow runs locally.
 
-The impact calculator separates Phase 1 (20 → 14 minutes), Phase 2 (30 → 21 minutes for an illustrative three-member household), and a future verification visit (12 → 8 minutes with a prepared draft). These are unvalidated planning budgets, including checks and review, not measured savings or official census completion times. Coverage uses the historical Census 2011 baseline of 249,501,663 households ([MoSPI Statement 5.01](https://mospi.gov.in/sites/default/files/reports_and_publication/statistical_publication/EnviStats/Statement_No_5.01_18.pdf)), not a current household forecast. Results represent elapsed session hours, not staff hours or cash savings, and assume no avoided visits. Scenarios must not be added together. Timings and methodology are expandable; 10% and All India coverage presets remain.
+1. **Explore the landing page.** Switch between English and Hindi, preview the input modes, and explore the impact scenario calculator. Its timings are illustrative planning assumptions, not measured savings.
+2. **Set up an interview.** Choose a language, then **Houselisting and Housing Census** or **Population Enumeration**, then an entry mode.
+3. **Capture a few fictional answers.** Choose **Form entry** for a quick start without microphone permission. Try **Self voice** to hear questions, or **Assisted voice** to control each recording yourself.
+4. **Inspect and correct.** Open a captured field’s evidence, edit a value, and see validation keep the record consistent. Refresh to resume the browser-local draft; voice stays paused until you start it again.
+5. **Complete the questionnaire.** Open review, resolve missing or invalid answers, acknowledge the review, and choose **Submit record**. Download JSON or CSV. Submission confirms the local record for export.
 
-The shared Next.js layout retains the current interview across page changes. Browser Back/Forward updates the screen. Refresh/direct links restore the browser-local draft, with voice capture paused until a deliberate tap. A missing draft returns to setup; a mode URL cannot reinterpret a saved session as another mode; opening `/complete` cannot bypass review and submission. Leaving a pending speech preview through browser navigation discards it rather than saving it late. URLs contain no respondent answers. These routes refer to this device’s draft, so sharing a link does not share a response.
+For a short presentation, show partial capture and correction first; a full census questionnaire takes longer. See the [demo guide](docs/DEMO.md) for a suggested walkthrough and sample answers.
 
-## Try the complete workflow
+### Choose the right input mode
 
-1. Choose Self voice, Assisted voice, or Form entry, then English or Hindi.
-2. Start a live interview. Say or enter the household size, for example `3`. Empty member slots are created from that explicit count.
-3. Give a labelled answer: `My name is Ramesh Patil, age 42, head, higher secondary, occupation is farmer.` The five member fields update together.
-4. The next empty member becomes active. Use the examples below the interview controls to guide a fictional scenario. You can change names and ages.
-5. Correct an answer: `Actually Sunita Patil age is 39.` A conflicting value without correction language requires explicit confirmation.
-6. Open a field's evidence icon to inspect its source. Edit fields directly if speech or parsing fails. Unknown/refused is available only where the survey permits it.
-7. Review. Missing information, count mismatches, or more than one household head prevent confirmation.
-8. Acknowledge the review and confirm. Download JSON or CSV. Reopen explicitly before making further changes.
+| Mode               | Experience                                                      | What it needs                                                                                        |
+| :----------------- | :-------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| **Self voice**     | Spoken questions, automatic listening, editable answer preview. | Browser speech recognition, microphone permission, and an installed voice for the selected language. |
+| **Assisted voice** | Read the question on screen; tap to start and finish an answer. | Browser speech recognition and microphone permission. No TTS voice required.                         |
+| **Form entry**     | Type, select options, or dictate into focused text inputs.      | A browser. Wispr Flow is optional and must be installed separately for external dictation.           |
 
-For multiple-choice questions, the app reads option names as a natural comma-separated list, without spoken numbers, and displays matching choice buttons. Voice mode uses simple option pills. Say a label, alias, number, or `option two`, or tap a choice. Option numbers only apply to the currently active multiple-choice field. Tapping interrupts playback/capture and records a manual selection; Self voice continues automatically and Assisted voice waits for the next mic tap. Changes to existing values still require conflict confirmation.
+Voice needs a secure context: **localhost** or **HTTPS** on a hosted demo. Speech support depends on browser, device, language, and installed voices. If speech is unavailable, use Form entry. Wispr Flow supplies text through its desktop app or keyboard; this prototype has no embedded Wispr SDK or API integration.
 
-Say **repeat the question**, **read the options**, **let me try again**, or **pause**. Hindi equivalents include **फिर से पूछिए**, **विकल्प बताइए**, and **रुको**. Commands must be standalone utterances; a name or occupation containing one of these words remains data. Try again gives a short invitation and opens the microphone without repeating the question. Explicit repeat/options commands still read the question/options. Previous answers remain unchanged; to change a previous answer, select that field or give an explicit named correction. Restarting hands-free resets the retry allowance.
+## Hackathon setup at a glance
 
-The built-in fictional household and translations are in `fixtures/demo.ts`. The three-member scenario resolves **16 fields**, including household size.
+| Requirement             | Repository setup                                                                                                                                                                                                                                           |
+| :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public GitHub access    | Before submission, open the repository URL in a signed-out browser and confirm it is public.                                                                                                                                                               |
+| One-command launch      | [`docker-compose.yml`](docker-compose.yml) builds and starts the production app with `docker compose up --build`.                                                                                                                                          |
+| App exposed on a port   | `3000:3000`; `/` serves Janaganana and `/api/health` reports readiness.                                                                                                                                                                                    |
+| Starts without secrets  | No application API keys or external model service required; Form entry works without browser speech.                                                                                                                                                       |
+| Environment example     | [`.env.example`](.env.example) is included; no `.env` is needed.                                                                                                                                                                                           |
+| Substantial custom code | Custom survey engine, speech orchestration, validation, UI, and tests. Start with [`lib/engine`](lib/engine), [`lib/survey`](lib/survey), [`components`](components), and the commit history to assess the 300+ line requirement and hackathon provenance. |
 
-The active UI supports English and Hindi. Marathi translations remain in the survey schema for compatibility; older Marathi drafts reopen in Hindi with all answers and evidence preserved.
+## Under the hood
 
-## Input modes and limitations
-
-- **Self voice:** TTS asks one question at a time, then the microphone starts automatically. Accepted spoken answers have a two-second editable preview. The next question starts automatically.
-- **Assisted voice:** The question stays on screen with no TTS. A respondent or helper reads it. Tap **Start answer** to open the mic; tap **Finish answer** or let browser endpointing finish. After accepting the answer, the next question waits for another mic tap. Tapped options and typed answers advance immediately.
-- **Form entry:** Dictate into focused text fields with the installed Wispr Flow desktop app/mobile keyboard, or type and select answers. The form includes a compact setup guide and text-field focus hints. Numeric/date fields and dropdowns retain their usual controls. This uses external text insertion, not an embedded Wispr SDK or a browser button that starts Flow. A responsive conventional form provides validation, repeatable member sections, and Review & submit. No speech recognition or TTS is invoked; the page requests microphone permission on entry for the voice modes. Answers save on blur; review also saves the final focused field. All modes reach the same review and explicit **Submit record** step, which confirms the browser-local record for export.
-- **Feedback:** Quiet sine-tone cues, enabled by default, mark microphone ready, detected speech, valid capture, and retry/error. A teal microphone indicator and explicit status distinguish an open mic and detected speech from idle purple. Speech detection is based on browser speech events/transcript activity, not a measured raw-audio level meter.
-- **Browser microphone:** Web Speech API when available in a secure browser context. Press to record, stop, inspect the final transcript, then use the answer. There is no automatic submission of interim results. Browser speech availability and online processing depend on browser, locale, device, and provider. In Self voice, starting reads the active question aloud, opens the microphone after playback finishes, and processes a final answer after browser endpointing or approximately two seconds without transcript updates. Hands-free mode opens a focused full-viewport voice screen with one question at a time. Valid browser-microphone answers are shown in a two-second confirmation window before they are applied to the draft. Tapped choices and submitted typed answers are deliberate actions: after validation they save and advance immediately, without the countdown. Existing-value conflicts still require explicit resolution. **Confirm & next** accepts immediately; **Try again** discards the pending answer without changing the draft. Tap the spoken answer (for a single editable value) or any captured text/number chip to correct spelling or a value. Opening the editor immediately stops auto-confirm, even near the deadline. **Save & next** validates the edit, preserves the original speech value/evidence in the correction history, and advances immediately. Invalid edits remain open with the timer paused; Cancel restores a fresh two-second window when hands-free is running. A smooth, labelled **Auto-confirm answer** progress bar fills across the same two-second window. Otherwise the answer is accepted automatically and the next question begins. Pausing freezes the countdown; resuming gives a fresh two seconds. Invalid/ambiguous answers never receive this acceptance window. Final survey confirmation remains a separate manual step. Leaving voice view keeps an already validated pending answer and returns to setup. Resume preserves the saved mode. Microphone permission is requested when the page opens, and the permission-check stream is immediately released. The initial button press and browser microphone permission are required; some mobile browsers may require additional gestures. **Pause hands-free** stops playback/capture immediately. Unclear answers, invalid values, and no speech trigger a short re-answer prompt without repeating the question in Self voice; Assisted voice remains silent. After two automatic retries for the current question, the app pauses for manual help. Conflicts and permission errors pause immediately. Explicit unknown/refused answers remain governed by the survey’s field policy. Switching away from the tab also pauses capture. Final record confirmation remains manual. Choose Assisted voice at setup for respondent/interviewer-led questions with an on-screen microphone control and no TTS requirement. Setup checks the selected language’s voice automatically in the background. The playback adapter waits up to 2.5 seconds for delayed voice discovery, retains the utterance through playback, and cancels pending discovery when paused or switched. It never silently selects an English voice for Hindi. If the language is missing, Self voice is unavailable until the device exposes it; Assisted voice and Form entry still work. On Mac, download English/Hindi from Accessibility → Read & Speak (or Spoken Content) → System voice → Manage voices, then reload the page. On Android, use Accessibility → Text-to-speech output → Install voice data. Regional TTS voices depend on the device’s installed voices; there is no cloud TTS dependency. Test actual Hindi/English speech on the intended Chrome environment before a live presentation. This repository's automated tests do not establish real-world speech accuracy.
-- **Dictation / typed text:** enter text or use an installed system dictation tool such as Wispr Flow. The app does not detect which external dictation product supplied the text and has no native Wispr API integration. Editing a browser transcript changes its source to dictation/typed text.
-- **Example answers:** inserting a guided sample labels that answer as replay and processes it with the same parser and reducer.
-
-Extraction is currently a bounded, **local rule parser**, not a general multilingual AI model. It supports field labels, configured select aliases, Arabic/Devanagari digits, bounded English/Hindi number words, common spoken birth-date formats, digit-sequence identifiers, direct active-field answers, and basic named corrections. Birth dates normalize to ISO, while original speech remains in source evidence; incomplete or invalid dates are rejected. For reliable multi-field text, separate labelled details with commas. It does not automatically create or identify people from arbitrary narrative speech, infer occupations from age, or identify speakers. Ambiguous references request clarification. Some interface guidance remains English when a regional interview language is selected. Fluent-speaker review of translations and real-device speech evaluation remain release tasks.
-
-Cloud extraction/transcription, account sync, user-created forms, conditional branching, publication, and survey management are not shipped. No extraction-accuracy percentage or productivity saving has been measured or claimed.
-
-## Extend to other surveys
-
-Survey forms are **data**, separate from the interview engine:
+**Next.js 16 · React 19 · TypeScript · Zod · Web Speech API · Vitest · Docker**
 
 ```text
-SurveyRepository -> validated SurveyDefinition -> version-pinned Session
-                                              |
-input -> ExtractionProvider -> patches -> deterministic reducer
-                                              |
-                                  review -> confirmation -> export
+English / Hindi · Self voice / Assisted voice / Form entry
+                           │
+                           ▼
+                Local rule-based extraction
+                           │
+                           ▼
+              Validated patches + source evidence
+                           │
+                           ▼
+              Version-pinned browser-local draft
+                           │
+                           ▼
+               Review → Submit → JSON / CSV
 ```
 
-- `lib/survey/schema.ts`: validated, serializable form contract. Localized questions, required/unknown policy, integer/text/select fields, options/aliases, repeatable groups, and declarative cross-field constraints.
-- `lib/survey/household.ts`: the first form, including all household-specific fields and constraints.
-- `lib/survey/registry.ts`: repository boundary for listing/getting published definitions. Currently an in-memory catalog. The page resolves its survey here and passes the definition into the generic application.
-- `lib/engine/session.ts`: generic state, atomic validated updates, conflicts, stale-response/duplicate protection, history, undo, completion and reopening. No census field IDs.
-- `lib/interview-dialogue.ts`: survey-independent command detection, localized comma-separated spoken options, backwards-compatible numbered-choice recognition, and a bounded per-question retry policy.
-- `components/voice-stage.tsx`: full-viewport voice UI with one active question, an accessible focus boundary, option pills, transcripts, pause/resume, and captured-answer preview.
-- `lib/confirmation-timer.ts`: cancellable, single-fire two-second acceptance countdown; stale/cancelled timers cannot advance another question.
-- `lib/engine/extract.ts`: extraction-provider interface and local parser driven by field hints/options. New extraction providers propose the same patches and never mutate records.
-- `lib/engine/edit-captured.ts`: generic validated corrections to pending speech values, retaining original evidence and manual edit provenance.
-- `lib/engine/export.ts`: definition-aware JSON and generic long-form CSV, one row per answer. JSON includes the pinned survey definition, provenance, review state, and history. Spreadsheet formula prefixes are neutralised.
-- `lib/storage.ts`: browser draft persistence. The saved definition travels with the response; a future form edit cannot reinterpret earlier responses.
-- `components/survey-app.tsx`: survey renderer and current product shell. Pass another validated definition to render its fields. Product copy and the guided fixture are currently tailored to the household demo; these should become per-survey presentation data when adding the Round 3 catalog.
+| Area                                         | Where to look                                      |
+| :------------------------------------------- | :------------------------------------------------- |
+| Routes, landing page, health endpoint        | [`app/`](app)                                      |
+| Setup, voice screen, form, and review        | [`components/`](components)                        |
+| Survey definitions and field rules           | [`lib/survey/`](lib/survey)                        |
+| Extraction, conflicts, evidence, and exports | [`lib/engine/`](lib/engine)                        |
+| Speech sequencing and cancellation           | [`lib/voice-interview.ts`](lib/voice-interview.ts) |
+| Draft persistence                            | [`lib/storage.ts`](lib/storage.ts)                 |
+| Automated checks and fictional inputs        | [`tests/`](tests) · [`fixtures/`](fixtures)        |
 
-`tests/engine.test.ts` proves an unrelated visitor-feedback survey can extract, validate, confirm and export using the same engine. The future form builder should produce `SurveyDefinition` JSON, rather than generate application code.
+Extraction uses bounded English/Hindi rules, aliases, and number/date normalization. It is not a general conversational model. Survey definitions are pinned to each session so later changes cannot silently reinterpret an existing draft. See the [technical guide](docs/TECHNICAL_GUIDE.md) for architecture and extension points.
 
-### Round 3 sequence
-
-1. Add a builder that writes draft definitions validated by `surveySchema`.
-2. Add preview using the existing renderer and synthetic responses.
-3. Implement a durable `SurveyRepository` plus ownership/access checks; publish immutable versions.
-4. Add a catalog and a survey route to resolve a published ID/version.
-5. Keep response sessions pinned to their original definition. Publish changes as a new version; handle migrations explicitly.
-6. Add field renderers, extraction support, and validation for new field types as a coordinated change. Add declarative conditional visibility with cycle detection and deterministic ordering when needed.
-
-There is intentionally no form-builder button, fake catalog, account flow, or placeholder backend in the current app.
-
-## Design and accessibility
-
-UX4G-inspired semantic colours, Noto Sans with explicit Devanagari coverage, restrained cards, large phone controls, visible source information, and a persistent mobile review action. Fonts are bundled locally. Hands-free sequencing is isolated in `lib/voice-interview.ts`, with injectable recognition/playback adapters and cancellation of stale callbacks. Recording motion only runs while recording and respects reduced-motion preferences. Keyboard input, field editing, focus indicators, modal focus trapping, and live status announcements are implemented. This is not a claim of formal accessibility certification or government affiliation.
-
-References: [UX4G colours](https://www.ux4g.gov.in/foundations/color), [typography](https://www.ux4g.gov.in/foundations/typography), [accessibility](https://www.ux4g.gov.in/foundations/accessibility), [SpeechRecognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition), [Next.js standalone deployment](https://nextjs.org/docs/app/api-reference/config/next-config-js/output).
-
-## Check
+## Verify the build
 
 ```sh
 npm test
@@ -132,10 +147,32 @@ npm run typecheck
 npm run build
 ```
 
-Tests cover the English/Hindi demo and legacy Marathi extraction, new fictional values, value bounds, conflicting updates, corrections/undo, exact quote checks, idempotency, stale responses, ambiguity, unknown/refused policy, completeness, immutable confirmation, CSV escaping, and a second survey. Voice-cycle tests cover playback-before-listening, automatic endpointing, final-only submission, recoverable no-speech, pause, stale callbacks, permission errors, and timeouts with simulated browser adapters. Dialogue tests cover commands without record mutation, numeric/ordinal choices, multilingual comma-separated options, and retry limits. Confirmation timing tests cover the full two-second window, cancellation, pause/resume, stale timer replacement, and synchronized progress. Direct-answer mode is tested without TTS and when cancelling existing playback. DOM integration tests simulate browser audio and verify speech-only previews, spelling edits, immediate choice/typed acceptance, input focus, validation failures, and cancellation near the auto-confirm deadline. Actual audio quality still requires real-device testing. These are engineering checks, not a field accuracy study.
+[GitHub Actions](.github/workflows/ci.yml) runs these checks and a Docker startup smoke check. Tests cover extraction, validation, corrections, exports, routing, forms, and simulated voice flows. Real microphone recognition and pronunciation still need testing on the presentation device.
 
-## Data handling
+## Data and current limits
 
-The application stores fictional structured answers, short source excerpts, and change history in this browser's local storage. It does not record audio, retain a separate transcript log, send transcripts to an application server, or include analytics. Browser speech itself may send audio to the browser vendor's recognition service. Local storage is not encrypted and is not appropriate for sensitive real census data. Clear session deletes the draft and history; downloaded files remain on your device. Cloud backup and cross-device sync are absent.
+Answers, source excerpts, and correction history stay in this browser’s local storage. The app does not record audio or send survey transcripts to an application backend. Browser speech recognition may send audio to the browser vendor’s service. Vercel Speed Insights is included for performance monitoring. Local storage is unencrypted: **use fictional data only**. Clearing the session deletes the draft; downloaded exports remain on your device.
 
-Third-party dependencies retain their respective licences. Fontsource Noto fonts use the SIL Open Font License; Lucide uses ISC; Next.js and React use MIT. See installed dependency notices for exact terms. UX4G is a design reference; no government emblems or claims of endorsement are used. Select a project source-code licence before public distribution.
+Accounts, cloud sync, a form builder, unrestricted AI extraction, cross-device handoff, and official submission are future work. No field accuracy or productivity gain has been measured. The current census-inspired questionnaires include app-specific adaptations; they are not a certified official collection system.
+
+## Explore further
+
+- [Demo guide](docs/DEMO.md) — presenting the current workflow and handling browser speech.
+- [Deployment guide](docs/DEPLOYMENT.md) — Docker, Node.js, HTTPS, and troubleshooting.
+- [Answer formats](docs/ANSWER_INPUTS.md) — accepted inputs and questionnaire audit.
+- [Technical guide](docs/TECHNICAL_GUIDE.md) — detailed behavior, architecture, and future extension.
+- [Contributing](CONTRIBUTING.md) — code layout and development checks.
+- [Original design proposal](docs/ORIGINAL_TDD.md) — historical plans; current behavior is documented above.
+
+---
+
+<div align="center">
+
+**Team Squadron · India Runs on Voice**
+Built to make enumeration easier to speak, check, and understand.
+
+[Try Janaganana ↗](https://janaganana-squadron.vercel.app/)
+
+</div>
+
+<sub>No project source-code licence has been selected. Third-party dependencies retain their own licences; see the [technical guide](docs/TECHNICAL_GUIDE.md#data-handling).</sub>

@@ -52,7 +52,7 @@ function OptionArt({ kind }: { kind: string }) {
         <Volume2 size={18} />
       </div>
     );
-  if (kind === "self" || kind === "assisted")
+  if (kind === "self" || kind === "assisted" || kind === "conversation")
     return (
       <div className={s.voiceArt} aria-hidden="true">
         {kind === "self" ? (
@@ -100,6 +100,20 @@ export function SetupWizard(props: Props) {
     notice,
     storageError,
   } = props;
+  const [cloudReady, setCloudReady] = useState(false);
+  useEffect(() => {
+    fetch("/api/conversations")
+      .then((r) => r.json())
+      .then((c) =>
+        setCloudReady(
+          c.enabled &&
+            !!navigator.mediaDevices?.getUserMedia &&
+            !!window.AudioWorkletNode &&
+            !!window.indexedDB,
+        ),
+      )
+      .catch(() => {});
+  }, []);
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const say = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
@@ -126,12 +140,14 @@ export function SetupWizard(props: Props) {
       "एक प्रश्नावली चुनें। हम हर सवाल में आपका साथ देंगे।",
     ),
     say(
-      "Speak on your own, take a little help, or fill the form.",
-      "खुद बोलें, किसी की मदद लें या फ़ॉर्म भरें।",
+      "Choose a voice interview, a shared conversation, or form entry.",
+      "आवाज़ से जवाब दें, साथ बातचीत करें या फ़ॉर्म भरें।",
     ),
   ];
   const blocked =
-    mode !== "form" && (!supported || (mode === "self" && !ttsSupported));
+    mode === "conversation"
+      ? !cloudReady
+      : mode !== "form" && (!supported || (mode === "self" && !ttsSupported));
   const StepIcon = step === 0 ? Languages : step === 1 ? House : AudioLines;
   return (
     <div className={s.wizard}>
@@ -255,7 +271,7 @@ export function SetupWizard(props: Props) {
         {step === 2 && (
           <>
             <fieldset
-              className={`${s.options} ${s.threeOptions}`}
+              className={`${s.options} ${s.fourOptions}`}
               aria-label="Select an entry method"
             >
               <legend className="sr-only">{titles[2]}</legend>
@@ -290,12 +306,16 @@ export function SetupWizard(props: Props) {
             {blocked && (
               <p className={s.availability} role="status">
                 {say(
-                  mode === "self"
-                    ? "Self voice needs browser speech recognition and a voice for this language. Choose Assisted voice or Form entry if unavailable."
-                    : "Browser voice capture is unavailable. Choose Form entry to continue.",
-                  mode === "self"
-                    ? "खुद बोलने के लिए ब्राउज़र में आवाज़ पहचान और इस भाषा की आवाज़ चाहिए। उपलब्ध न हो तो मदद लेकर बोलें या फ़ॉर्म भरें चुनें।"
-                    : "ब्राउज़र में आवाज़ पहचान उपलब्ध नहीं है। जारी रखने के लिए फ़ॉर्म भरें चुनें।",
+                  mode === "conversation"
+                    ? "Conversation needs configured streaming, database and audio storage services."
+                    : mode === "self"
+                      ? "Self voice needs browser speech recognition and a voice for this language. Choose Assisted voice or Form entry if unavailable."
+                      : "Browser voice capture is unavailable. Choose Form entry to continue.",
+                  mode === "conversation"
+                    ? "बातचीत के लिए माइक्रोफ़ोन, स्टोरेज और क्लाउड सेवाएँ तैयार होनी चाहिए।"
+                    : mode === "self"
+                      ? "खुद बोलने के लिए ब्राउज़र में आवाज़ पहचान और इस भाषा की आवाज़ चाहिए। उपलब्ध न हो तो मदद लेकर बोलें या फ़ॉर्म भरें चुनें।"
+                      : "ब्राउज़र में आवाज़ पहचान उपलब्ध नहीं है। जारी रखने के लिए फ़ॉर्म भरें चुनें।",
                 )}
               </p>
             )}

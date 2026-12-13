@@ -19,3 +19,4 @@ coverage
 exports
 tmp
 output
+.conversation-data

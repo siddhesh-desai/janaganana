@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AudioLines,
   Mic,
@@ -112,7 +112,26 @@ type PendingCapture = CapturedAnswer & {
   patches: Patch[];
 };
 
-export function SurveyApp({
+import { SurveyReview } from "./survey-review";
+import { ConversationStage } from "./conversation-stage";
+export function SurveyApp(props: Parameters<typeof LocalSurveyApp>[0]) {
+  const { path } = useSurveyNavigation();
+  const query = useSyncExternalStore(
+    (callback) => {
+      window.addEventListener("popstate", callback);
+      return () => window.removeEventListener("popstate", callback);
+    },
+    () => window.location.search,
+    () => "",
+  );
+  return path === "/interview/conversation" ||
+    (path === "/review" && new URLSearchParams(query).has("conversation")) ? (
+    <ConversationStage />
+  ) : (
+    <LocalSurveyApp {...props} />
+  );
+}
+function LocalSurveyApp({
   definition: initialDefinition,
   definitions = censusSurveys,
 }: {
@@ -405,6 +424,12 @@ export function SurveyApp({
     setRetryPrefix("");
   };
   const start = () => {
+    if (mode === "conversation") {
+      window.location.assign(
+        `/interview/conversation?survey=${encodeURIComponent(definition.id)}&locale=${locale}`,
+      );
+      return;
+    }
     recognition.current?.abort();
     feedback.unlock();
     const nextDefinition = definition;
@@ -1918,183 +1943,40 @@ export function SurveyApp({
                   </>
                 )
               ) : (
-                <section className="review-page">
-                  <div
-                    className={`review-hero ${session.completed ? "success" : ""}`}
-                  >
-                    <span className="review-symbol">
-                      {session.completed ? (
-                        <CheckCheck size={34} />
-                      ) : (
-                        <FileCheck2 size={30} />
-                      )}
-                    </span>
-                    <span className="eyebrow">
-                      {session.completed ? c.confirmedStage : c.reviewStage}
-                    </span>
-                    <h1>{session.completed ? c.complete : c.reviewTitle}</h1>
-                    <p>{session.completed ? c.completionHint : c.reviewHint}</p>
-                  </div>
-                  <div className="review-metrics">
-                    <div>
-                      <strong>
-                        {stats.resolved}/{stats.total}
-                      </strong>
-                      <span>{c.resolved}</span>
-                    </div>
-                    <div>
-                      <strong>
-                        {session.definition.groups.reduce(
-                          (sum, g) => sum + session.data.groups[g.id].length,
-                          0,
-                        )}
-                      </strong>
-                      <span>{c.memberRecords}</span>
-                    </div>
-                    <div>
-                      <strong>{issues.length}</strong>
-                      <span>{c.remaining}</span>
-                    </div>
-                  </div>
-                  {!!issues.length && (
-                    <div className="review-issues">
-                      <h2>
-                        <AlertCircle size={18} /> {c.reviewIssues}
-                      </h2>
-                      {issues.map((issue, i) => (
-                        <button
-                          key={i}
-                          onClick={() => {
-                            setPhase("interview");
-                            setVoiceView(mode !== "form");
-                            setHandsFree(false);
-                            if (issue.target) moveTo(issue.target);
-                          }}
-                        >
-                          {issue.message}
-                          <ChevronRight size={15} />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="review-record">
-                    <h2>{c.householdDetails}</h2>
-                    {session.definition.fields.map((f) =>
-                      fieldRow(f, { fieldId: f.id }),
-                    )}
-                    {session.definition.groups.map((group) =>
-                      session.data.groups[group.id].map((record) => (
-                        <section className="review-member" key={record.id}>
-                          <h3>
-                            <Users size={18} />
-                            {recordName(group.id, record.id)}
-                          </h3>
-                          <div className="review-fields">
-                            {group.fields.map((f) =>
-                              fieldRow(f, {
-                                groupId: group.id,
-                                recordId: record.id,
-                                fieldId: f.id,
-                              }),
-                            )}
-                          </div>
-                        </section>
-                      )),
-                    )}
-                  </div>
-                  {notice && (
-                    <div className="inline-alert" role="status">
-                      {notice}
-                    </div>
-                  )}
-                  {session.completed ? (
-                    <div className="export-card">
-                      <div>
-                        <CheckCircle2 size={22} />
-                        <div>
-                          <h2>{c.completed}</h2>
-                          <p>{c.exportHint}</p>
-                        </div>
-                      </div>
-                      <div className="button-row">
-                        <button
-                          className="btn primary"
-                          onClick={() => download("json")}
-                        >
-                          <Download size={17} />
-                          JSON
-                        </button>
-                        <button
-                          className="btn secondary"
-                          onClick={() => download("csv")}
-                        >
-                          <Download size={17} />
-                          CSV
-                        </button>
-                      </div>
-                      <button
-                        className="btn text-btn"
-                        onClick={() => {
-                          const next = reopen(session);
-                          currentSession.current = next;
-                          setSession(next);
-                          setVoiceView(mode !== "form");
-                          setHandsFree(false);
-                          setPhase("interview");
-                        }}
-                      >
-                        {c.reopen}
-                      </button>
-                      <button
-                        className="btn text-btn"
-                        onClick={() => setResetAsked(true)}
-                      >
-                        {c.startOver}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="confirmation-card">
-                      <label className="check-label">
-                        <input
-                          type="checkbox"
-                          checked={confirmed}
-                          disabled={!!issues.length}
-                          onChange={(e) => setConfirmed(e.target.checked)}
-                        />
-                        <span>{c.confirmation}</span>
-                      </label>
-                      <div className="button-row">
-                        <button
-                          className="btn secondary"
-                          onClick={() => {
-                            setPhase("interview");
-                            setVoiceView(mode !== "form");
-                            setHandsFree(false);
-                            setNotice("");
-                          }}
-                        >
-                          {c.back}
-                        </button>
-                        <button
-                          className="btn primary"
-                          disabled={!!issues.length || !confirmed}
-                          onClick={() => {
-                            const next = complete(session);
-                            setSession(next);
-                            if (next.completed) {
-                              currentSession.current = next;
-                              feedback.play("success");
-                              go("/complete");
-                            }
-                          }}
-                        >
-                          <CheckCheck size={18} />
-                          {c.finish}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </section>
+                <SurveyReview
+                  session={session}
+                  confirmed={confirmed}
+                  notice={notice}
+                  onConfirmed={setConfirmed}
+                  renderField={fieldRow}
+                  recordName={recordName}
+                  onEdit={(target) => {
+                    setPhase("interview");
+                    setVoiceView(mode !== "form");
+                    setHandsFree(false);
+                    setNotice("");
+                    if (target) moveTo(target);
+                  }}
+                  onComplete={() => {
+                    const next = complete(session);
+                    setSession(next);
+                    if (next.completed) {
+                      currentSession.current = next;
+                      feedback.play("success");
+                      go("/complete");
+                    }
+                  }}
+                  onReopen={() => {
+                    const next = reopen(session);
+                    currentSession.current = next;
+                    setSession(next);
+                    setVoiceView(mode !== "form");
+                    setHandsFree(false);
+                    setPhase("interview");
+                  }}
+                  onStartOver={() => setResetAsked(true)}
+                  onDownload={download}
+                />
               )}
               {phase === "interview" && mode !== "form" && (
                 <div className="mobile-action-bar">

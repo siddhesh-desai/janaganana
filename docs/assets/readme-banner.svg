@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Janaganana — Every household. Every voice.</title>
+  <desc id="desc">A navy and cream illustration connects a spoken answer with a structured survey record. English and Hindi, voice to evidence.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="440" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102D4C"/>
+      <stop offset="1" stop-color="#1D4C6C"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#FFFFFF" stroke-opacity=".035"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="440" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="440" rx="24" fill="url(#grid)"/>
+  <circle cx="1250" cy="20" r="260" fill="#65B7A5" fill-opacity=".07"/>
+  <circle cx="740" cy="475" r="210" fill="#65B7A5" fill-opacity=".06"/>
+  <path d="M24 0H1256" stroke="#E8B37C" stroke-width="5"/>
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <rect x="60" y="47" width="32" height="32" rx="8" fill="#FFFFFF" fill-opacity=".12"/>
+    <g stroke="#F7F3EB" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="73" cy="59" r="4"/>
+      <path d="M65 72v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2M81 55a4 4 0 0 1 0 8M83 65a6 6 0 0 1 5 6"/>
+    </g>
+    <text x="104" y="70" fill="#F7F3EB" font-size="21" font-weight="700" letter-spacing="1">JANAGANANA</text>
+    <text x="60" y="163" fill="#F7F3EB" font-size="58" font-weight="700" letter-spacing="-2">Every household.</text>
+    <text x="60" y="231" fill="#91D6C2" font-size="58" font-weight="700" letter-spacing="-2">Every voice.</text>
+    <text x="63" y="281" fill="#CDDAE3" font-size="20">A conversation becomes a record you can trust and review.</text>
+    <rect x="60" y="328" width="151" height="36" rx="18" fill="#FFFFFF" fill-opacity=".09"/>
+    <text x="135" y="351" fill="#F7F3EB" font-size="14" text-anchor="middle">ENGLISH + HINDI</text>
+    <rect x="223" y="328" width="141" height="36" rx="18" fill="#FFFFFF" fill-opacity=".09"/>
+    <text x="293" y="351" fill="#F7F3EB" font-size="14" text-anchor="middle">NO KEYS NEEDED</text>
+    <text x="63" y="411" fill="#A7BBCB" font-size="12" letter-spacing="2">TEAM SQUADRON / INDIA RUNS ON VOICE</text>
+
+    <rect x="794" y="70" width="386" height="298" rx="20" fill="#081F34" fill-opacity=".2" transform="rotate(4 987 219)"/>
+    <rect x="784" y="58" width="386" height="310" rx="18" fill="#F8F5EE"/>
+    <circle cx="810" cy="84" r="4" fill="#DCA16A"/>
+    <circle cx="826" cy="84" r="4" fill="#B9CCBE"/>
+    <circle cx="842" cy="84" r="4" fill="#173B65" fill-opacity=".25"/>
+    <text x="1144" y="89" fill="#687A87" font-size="11" text-anchor="end" letter-spacing="1">SURVEY RECORD</text>
+    <path d="M784 106H1170" stroke="#DEE3DF"/>
+    <text x="810" y="139" fill="#173B65" font-size="12" font-weight="700" letter-spacing="1">CAPTURE → CHECK → CONFIRM</text>
+    <rect x="810" y="158" width="334" height="48" rx="8" fill="#E9EFEB"/>
+    <text x="826" y="177" fill="#64796D" font-size="10" letter-spacing="1">HOUSEHOLD HEAD</text>
+    <text x="826" y="196" fill="#173B65" font-size="17" font-weight="700">Ramesh Patil</text>
+    <circle cx="1122" cy="182" r="10" fill="#D3E7DD"/>
+    <path d="m1118 182 3 3 5-6" stroke="#326D59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="810" y="218" width="160" height="49" rx="8" fill="#E9EFEB"/>
+    <text x="826" y="237" fill="#64796D" font-size="10" letter-spacing="1">HOUSEHOLD SIZE</text>
+    <text x="826" y="257" fill="#173B65" font-size="17" font-weight="700">3 people</text>
+    <rect x="982" y="218" width="162" height="49" rx="8" fill="#E9EFEB"/>
+    <text x="998" y="237" fill="#64796D" font-size="10" letter-spacing="1">SOURCE</text>
+    <text x="998" y="257" fill="#173B65" font-size="17" font-weight="700">Voice answer</text>
+    <path d="M810 289H1144" stroke="#DEE3DF"/>
+    <circle cx="820" cy="322" r="9" fill="#D3E7DD"/>
+    <path d="m816 322 3 3 5-6" stroke="#326D59" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="837" y="327" fill="#526B5F" font-size="13">Source evidence preserved</text>
+
+    <rect x="671" y="285" width="162" height="82" rx="16" fill="#91D6C2"/>
+    <g stroke="#173B65" stroke-width="4" stroke-linecap="round">
+      <path d="M702 321v10M713 312v28M724 318v16M735 306v40M746 314v24M757 319v14M768 310v32"/>
+    </g>
+    <path d="M786 326h25m-7-7 7 7-7 7" stroke="#173B65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="1168" y="407" fill="#A7BBCB" font-size="11" text-anchor="end">ILLUSTRATIVE WORKFLOW · FICTIONAL DATA</text>
+  </g>
+</svg>

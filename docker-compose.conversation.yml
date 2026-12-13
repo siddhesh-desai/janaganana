@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:17-alpine
+    environment:
+      POSTGRES_DB: janaganana
+      POSTGRES_USER: janaganana
+      POSTGRES_PASSWORD: local-demo-only
+    ports: ["127.0.0.1:54329:5432"]
+    volumes: ["conversation-pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U janaganana"]
+      interval: 3s
+      retries: 20
+  storage:
+    image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    command: /data
+    environment:
+      RUSTFS_ACCESS_KEY: local-demo
+      RUSTFS_SECRET_KEY: local-demo-only
+    ports: ["127.0.0.1:9009:9000"]
+    volumes: ["conversation-audio:/data"]
+volumes:
+  conversation-pg:
+  conversation-audio:

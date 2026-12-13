@@ -19,7 +19,7 @@ The current product supports English and Hindi. Marathi strings remain for schem
 - `fixtures/`: explicitly fictional replay inputs.
 - `tests/`: domain and simulated browser integration tests.
 
-The current renderer includes household-specific presentation copy. A future form builder should produce `SurveyDefinition` data, publish immutable versions, and pin each response to its original definition. See the Round 3 sequence in the README.
+The current renderer includes household-specific presentation copy. A future form builder should produce `SurveyDefinition` data, publish immutable versions, and pin each response to its original definition. See the [Round 3 sequence](docs/TECHNICAL_GUIDE.md#round-3-sequence) in the technical guide.
 
 ## Validation
 

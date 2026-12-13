@@ -1,8 +1,21 @@
 import { localized as t } from "./survey/schema";
 
-export const interviewModes = ["self", "assisted", "form"] as const;
+export const interviewModes = [
+  "self",
+  "assisted",
+  "form",
+  "conversation",
+] as const;
 export type InterviewMode = (typeof interviewModes)[number];
 export const modeDetails = {
+  conversation: {
+    title: t("Conversation Interview", "बातचीत", "बातचीत से इंटरव्यू"),
+    description: t(
+      "Talk naturally together. Review answers captured from a live transcript.",
+      "एकत्र बोला आणि उत्तरांचे पुनरावलोकन करा.",
+      "साथ बातचीत करें। लाइव ट्रांसक्रिप्ट से मिले जवाबों की समीक्षा करें।",
+    ),
+  },
   self: {
     title: t("Self voice", "स्वतः आवाजातून", "खुद आवाज़ से"),
     description: t(

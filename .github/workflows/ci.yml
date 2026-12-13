@@ -31,3 +31,24 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+      - name: Start the key-free Docker app
+        run: docker compose up --detach --build --wait --wait-timeout 90
+      - name: Verify the exposed app and health endpoint
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          const home = await fetch("http://localhost:3000");
+          assert.equal(home.status, 200);
+          const html = await home.text();
+          assert.ok(html.includes("Janaganana"), "Expected the app landing page");
+          assert.ok(html.includes('href="/setup"'), "Expected the survey entry link");
+          const health = await fetch("http://localhost:3000/api/health");
+          assert.equal(health.status, 200);
+          assert.equal((await health.json()).status, "ok");
+          JS
+      - name: Docker logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Stop Docker app
+        if: always()
+        run: docker compose down

@@ -23,7 +23,7 @@ const answerSchema = z.object({
   evidence: z
     .object({
       quote: z.string(),
-      source: z.enum(["browser", "dictation", "manual", "replay"]),
+      source: z.enum(["browser", "dictation", "manual", "replay", "sarvam"]),
       turnId: z.string(),
     })
     .optional(),

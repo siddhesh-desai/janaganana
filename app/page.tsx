@@ -267,6 +267,9 @@ export default async function Page({ searchParams }: Props) {
             </span>
           </div>
         </div>
+        <Link href="/conversation">
+          Try Conversation Interview (live transcript)
+        </Link>
         <CensusJourney locale={locale} />
         <section id="ways-to-count" className={s.modesSection}>
           <div className={s.container}>

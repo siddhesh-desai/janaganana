@@ -27,7 +27,7 @@ export type ManualCommit = (
   target: Target,
   input: string,
   state?: "captured" | "unknown" | "refused",
-) => string | null;
+) => string | null | Promise<string | null>;
 type Props = {
   session: Session;
   draftSaved?: boolean;
@@ -67,10 +67,17 @@ function FormField({
     value: string,
     state: "captured" | "unknown" | "refused" = "captured",
   ) {
-    const issue = onCommit(target, value, state);
-    setError(issue ?? "");
-    onValidity(key, issue);
-    if (!issue) dirty.current = false;
+    const result = onCommit(target, value, state);
+    const finish = (issue: string | null) => {
+      setError(issue ?? "");
+      onValidity(key, issue);
+      if (!issue) dirty.current = false;
+    };
+    if (result instanceof Promise)
+      void result
+        .then(finish)
+        .catch(() => finish("Could not save this answer. Retry."));
+    else finish(result);
   }
   const label = `${field.officialNumber ? `${field.officialNumber}. ` : ""}${tr(field.label, session.locale)}`;
   const entryField = entryFieldFor(session, target) ?? field;

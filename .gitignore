@@ -19,3 +19,4 @@ dist/
 /exports/
 /tmp/
 /output/
+.conversation-data/
